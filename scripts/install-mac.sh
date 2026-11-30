@@ -6,10 +6,10 @@
 # (builds up to v0.3.0 were still called RackPlugin).
 set -euo pipefail
 
-VERSION="v0.3.0-test"
-ZIP_NAME="ImpulseRack-macOS-v0.3.0.zip"
+VERSION="v0.4.0-test"
+ZIP_NAME="ImpulseRack-macOS-v0.4.0.zip"
 URL="https://github.com/giholm/ImpulseRack/releases/download/${VERSION}/${ZIP_NAME}"
-SHA256="69f9d74cccafff1f84cc2b3e856a475fd68770ed47aa9240f0e888443649f301"
+SHA256="95917b56a9aea427da6470c3c6c876dea6804711911d92810e6ff8d2b33c817e"
 
 VST3_DIR="$HOME/Library/Audio/Plug-Ins/VST3"
 AU_DIR="$HOME/Library/Audio/Plug-Ins/Components"

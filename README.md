@@ -97,7 +97,7 @@ curl -fsSL https://raw.githubusercontent.com/giholm/ImpulseRack/main/scripts/ins
 
 Manual steps:
 
-1. Download the zip from the **Releases** page (e.g. `ImpulseRack-macOS-v0.3.0.zip`) and double-click it to get the `dist` folder. (CI artefacts on the Actions page are wrapped in a second zip and need to be unzipped twice; if Archive Utility refuses a file, use `ditto -x -k file.zip ~/Desktop` in Terminal.)
+1. Download the zip from the **Releases** page (e.g. `ImpulseRack-macOS-v0.4.0.zip`) and double-click it to get the `dist` folder. (CI artefacts on the Actions page are wrapped in a second zip and need to be unzipped twice; if Archive Utility refuses a file, use `ditto -x -k file.zip ~/Desktop` in Terminal.)
 2. Copy the plugins into place:
    ```bash
    cp -R dist/*.vst3      ~/Library/Audio/Plug-Ins/VST3/
