@@ -65,3 +65,21 @@ input ─► IRSection [IR A] + [IR B] (equal-power BLEND) ─► VSTHostSection
 * The chain is a direct serial chain with no `AudioProcessorGraph`. A bypassed slot is skipped entirely, and its latency is removed from the reported total.
 * Plugins are created synchronously on the message thread. That's fine for VST3 and AUv2, but formats that need async creation (AUv3) will show an error.
 * The IR and slot controls are internal state, not host-automatable parameters.
+
+## Continuous integration
+
+The CI workflow lives at `ci/build.yml` (see *Enabling CI* below). Once copied to `.github/workflows/build.yml` it runs on every push to `main`, on pull requests, and on demand:
+
+| Runner | Builds | Validation |
+|---|---|---|
+| macOS 14 | VST3 + AU (universal arm64/x86_64, Xcode) | pluginval (strictness 5) on the VST3, `auval` on the AU |
+| Windows 2022 | VST3 (Visual Studio 2022, x64) | pluginval (strictness 5) on the VST3 |
+
+JUCE 7.0.12 is fetched automatically (`-DRACKPLUGIN_FETCH_JUCE=ON`). The built plugins are uploaded as workflow artefacts.
+
+### Enabling CI
+
+GitHub Apps cannot push workflow files, so the workflow is stored at `ci/build.yml`. To activate it, either:
+
+- **Web:** on GitHub click *Add file → Create new file*, name it `.github/workflows/build.yml`, paste the contents of `ci/build.yml`, and commit to `main`; or
+- **Locally:** `mkdir -p .github/workflows && git mv ci/build.yml .github/workflows/build.yml && git commit -m "Enable CI" && git push`
