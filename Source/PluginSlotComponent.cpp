@@ -1,4 +1,5 @@
 #include "PluginSlotComponent.h"
+#include "PluginLibraryMenu.h"
 #include <map>
 
 //==============================================================================
@@ -88,6 +89,11 @@ void PluginSlotComponent::scanStateChanged (bool)
     refresh();
 }
 
+void PluginSlotComponent::libraryChanged()
+{
+    refresh();
+}
+
 void PluginSlotComponent::refresh()
 {
     auto* plugin = vstHost.getPlugin (slot);
@@ -105,8 +111,8 @@ void PluginSlotComponent::refresh()
         infoLabel.setText ({}, juce::dontSendNotification);
     }
 
-    if (vstHost.isScanning())
-        infoLabel.setText ("SCANNING PLUGINS...", juce::dontSendNotification);
+    if (vstHost.isScanning() && plugin == nullptr)
+        infoLabel.setText ("SCANNING...", juce::dontSendNotification);
 
     bypassButton.setToggleState (bypassed, juce::dontSendNotification);
     led.setOn (plugin != nullptr && ! bypassed);
@@ -118,7 +124,7 @@ void PluginSlotComponent::refresh()
 void PluginSlotComponent::showLoadMenu()
 {
     // static so the async lambda below can use them without capturing (MSVC C3493).
-    static constexpr int rescanId   = 1;
+    // Library ids (1..49) come from PluginLibraryMenu; plugin ids start at 100.
     static constexpr int pluginBase = 100;
 
     const auto types = vstHost.getKnownPlugins().getTypes();
@@ -126,12 +132,24 @@ void PluginSlotComponent::showLoadMenu()
     juce::PopupMenu menu;
     menu.setLookAndFeel (&getLookAndFeel());
     menu.addSectionHeader ("SLOT " + juce::String (slot + 1));
-    menu.addItem (rescanId, vstHost.isScanning() ? "Scanning..." : "Rescan plugins", ! vstHost.isScanning());
+
+    // Plugin library: quick access + the full library sub-menu.
+    const bool scanning = vstHost.isScanning();
+    menu.addItem (PluginLibraryMenu::selectFolderId, "Select VST3 folder...", ! scanning);
+
+    juce::PopupMenu library;
+    PluginLibraryMenu::addItems (library, vstHost);
+    menu.addSubMenu ("Plugin library", library);
     menu.addSeparator();
+
+    if (scanning)
+        menu.addItem (pluginBase - 1, vstHost.getScanStatus(), false);
 
     if (types.isEmpty())
     {
-        menu.addItem (2, "(no plugins found - run a rescan)", false);
+        menu.addItem (pluginBase - 2, vstHost.getScanFolders().isEmpty()
+                                          ? "(no plugins - select your VST3 folder first)"
+                                          : "(no plugins found - rescan from Plugin library)", false);
     }
     else
     {
@@ -156,11 +174,8 @@ void PluginSlotComponent::showLoadMenu()
         if (safeThis == nullptr || result == 0)
             return;
 
-        if (result == rescanId)
-        {
-            safeThis->vstHost.scanForPlugins ({}, nullptr);
+        if (PluginLibraryMenu::handleResult (result, safeThis->vstHost))
             return;
-        }
 
         const int index = result - pluginBase;
         if (juce::isPositiveAndBelow (index, types.size()))

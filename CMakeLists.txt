@@ -107,7 +107,8 @@ target_sources(RackPlugin
         Source/VSTHostSection.cpp
         Source/RackLookAndFeel.cpp
         Source/IRSlotComponent.cpp
-        Source/PluginSlotComponent.cpp)
+        Source/PluginSlotComponent.cpp
+        Source/PluginLibraryMenu.cpp)
 
 target_compile_definitions(RackPlugin
     PUBLIC

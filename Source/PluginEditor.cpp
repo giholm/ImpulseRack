@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "PluginLibraryMenu.h"
 
 RackPluginEditor::RackPluginEditor (RackPluginProcessor& p)
     : juce::AudioProcessorEditor (&p),
@@ -15,6 +16,22 @@ RackPluginEditor::RackPluginEditor (RackPluginProcessor& p)
 
     addAndMakeVisible (irSlotA);
     addAndMakeVisible (irSlotB);
+
+    // Plugin library toolbar: choose which folder(s) get scanned (never the whole system).
+    libraryButton.setTooltip ("Choose VST3 folders, rescan, clear the plugin list");
+    libraryButton.onClick = [this] { PluginLibraryMenu::show (rackProcessor.getVSTHost(), libraryButton); };
+    selectFolderButton.setTooltip ("Pick your VST3 plug-in folder; only that folder is scanned");
+    selectFolderButton.onClick = [this] { rackProcessor.getVSTHost().chooseScanFolder (false); };
+    libraryStatus.setJustificationType (juce::Justification::centredLeft);
+    libraryStatus.setFont (RackLookAndFeel::getMonoFont (12.0f));
+    libraryStatus.setColour (juce::Label::backgroundColourId, juce::Colour (0xff111111));
+    libraryStatus.setColour (juce::Label::outlineColourId, RackColours::border);
+    libraryStatus.setMinimumHorizontalScale (0.6f);
+    addAndMakeVisible (libraryButton);
+    addAndMakeVisible (selectFolderButton);
+    addAndMakeVisible (scanLed);
+    addAndMakeVisible (libraryStatus);
+    p.getVSTHost().addListener (this);
 
     // BLEND knob: 0 = only IR A, 1 = only IR B (equal-power crossfade in IRSection)
     auto& ir = p.getIRSection();
@@ -59,12 +76,14 @@ RackPluginEditor::RackPluginEditor (RackPluginProcessor& p)
     slotViewport.setScrollBarsShown (true, false);   // vertical only, shown when needed
     addAndMakeVisible (slotViewport);
 
-    setSize (800, 700);
+    updateLibraryStatus();
+    setSize (800, 740);
 }
 
 RackPluginEditor::~RackPluginEditor()
 {
     rackProcessor.getIRSection().removeChangeListener (this);
+    rackProcessor.getVSTHost().removeListener (this);
 
     // Destroy slot components (and their plugin editor windows) before the LookAndFeel.
     slotViewport.setViewedComponent (nullptr, false);
@@ -72,6 +91,19 @@ RackPluginEditor::~RackPluginEditor()
         s.reset();
 
     setLookAndFeel (nullptr);
+}
+
+//==============================================================================
+void RackPluginEditor::updateLibraryStatus()
+{
+    auto& host = rackProcessor.getVSTHost();
+    const bool scanning = host.isScanning();
+
+    libraryStatus.setText (PluginLibraryMenu::getSummary (host), juce::dontSendNotification);
+    libraryStatus.setTooltip (host.getScanFolders().joinIntoString ("\n"));
+    libraryStatus.setColour (juce::Label::textColourId, scanning ? RackColours::ledOn : RackColours::text);
+    scanLed.setOn (scanning);
+    selectFolderButton.setEnabled (! scanning);
 }
 
 //==============================================================================
@@ -167,6 +199,17 @@ void RackPluginEditor::resized()
     vstPanel.setBounds (area);
     auto vstInner = area.reduced (14, 10);
     vstInner.removeFromTop (RackLookAndFeel::panelTitleHeight);
+
+    auto toolbar = vstInner.removeFromTop (24);
+    vstInner.removeFromTop (6);
+    libraryButton.setBounds (toolbar.removeFromLeft (130));
+    toolbar.removeFromLeft (6);
+    selectFolderButton.setBounds (toolbar.removeFromLeft (160));
+    toolbar.removeFromLeft (10);
+    scanLed.setBounds (toolbar.removeFromLeft (14).withSizeKeepingCentre (14, 14));
+    toolbar.removeFromLeft (6);
+    libraryStatus.setBounds (toolbar);
+
     slotViewport.setBounds (vstInner);
 
     const int contentH = VSTHostSection::numSlots * (slotHeight + slotGap) - slotGap;

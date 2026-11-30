@@ -14,7 +14,8 @@
       - plugin-chain panel with five slots inside a Viewport.
 */
 class RackPluginEditor : public juce::AudioProcessorEditor,
-                         private juce::ChangeListener
+                         private juce::ChangeListener,
+                         private VSTHostSection::Listener
 {
 public:
     explicit RackPluginEditor (RackPluginProcessor&);
@@ -25,6 +26,9 @@ public:
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;   // IRSection state restored
+    void scanStateChanged (bool) override { updateLibraryStatus(); }
+    void libraryChanged() override        { updateLibraryStatus(); }
+    void updateLibraryStatus();
 
     RackPluginProcessor& rackProcessor;
 
@@ -37,6 +41,12 @@ private:
     // Shared A/B blend control in the middle of the IR panel
     juce::Slider blendSlider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
     juce::Label blendLabel, blendALabel, blendBLabel;
+
+    // Plugin library toolbar at the top of the plugin-chain panel
+    juce::TextButton libraryButton { "PLUGIN LIBRARY" };
+    juce::TextButton selectFolderButton { "SELECT VST3 FOLDER" };
+    RackLed scanLed;
+    juce::Label libraryStatus;
 
     juce::Viewport slotViewport;
     juce::Component slotContainer;

@@ -20,10 +20,20 @@
         instances are created, configured, prepared and state-restored BEFORE
         being swapped in; old instances are destroyed AFTER the swap, outside the lock.
       - getState() uses a separate `slotsLock` so saving a session never stalls audio.
-      - scanForPlugins() runs PluginDirectoryScanner on a background juce::Thread and
-        reports completion on the message thread.
+      - Plugin scanning is incremental on the MESSAGE thread (one plugin file per
+        timer tick, like JUCE's own PluginListComponent default). Many plugins are
+        not safe to instantiate from a background thread, which can crash the host.
+
+    Plugin library (scan folders):
+      - Only the folders the user chose ("SELECT VST3 FOLDER") are scanned; system
+        default locations are never searched and nothing is scanned automatically.
+      - The folders are persisted in ScanFolders.xml next to KnownPlugins.xml.
+      - A dead-man's-pedal file records the plugin being scanned; if the host crashes
+        during a scan, that plugin is blacklisted and skipped on the next scan.
+      - RackPlugin itself is never scanned. Audio Units (macOS) are only scanned on
+        explicit request (scanAudioUnits()), as AU discovery is system-wide.
 */
-class VSTHostSection
+class VSTHostSection : private juce::Timer
 {
 public:
     static constexpr int numSlots = 5;
@@ -34,20 +44,45 @@ public:
         virtual ~Listener() = default;
         virtual void slotAboutToChange (int /*slot*/) {}   // close editors before the instance dies
         virtual void slotChanged (int /*slot*/) {}
-        virtual void scanStateChanged (bool /*isScanning*/) {}
+        virtual void scanStateChanged (bool /*isScanning*/) {}   // also sent on scan progress
+        virtual void libraryChanged() {}                          // folders / plugin list changed
     };
 
     VSTHostSection();
-    ~VSTHostSection();
+    ~VSTHostSection() override;
 
     //==========================================================================
     void prepare (double sampleRate, int maximumBlockSize);
     void release();
 
     //==========================================================================
-    /** Scans the given folders (or the formats' default folders if empty) on a background thread. */
-    void scanForPlugins (juce::StringArray searchPaths, std::function<void()> onComplete = nullptr);
+    // Plugin library ------------------------------------------------------------
+    juce::StringArray getScanFolders() const { return scanFolders; }
+    void setScanFolders (const juce::StringArray& folders);
+    void addScanFolder (const juce::File& folder);
+    void clearScanFolders();
+
+    /** Opens an async folder chooser (message thread). The chosen folder replaces the
+        current list (or is added to it) and is then scanned. */
+    void chooseScanFolder (bool addToExisting);
+
+    /** Scans ONLY the user-chosen VST3 folders. Returns false (and does nothing) if no
+        folder is set or a scan is already running. */
+    bool scanVST3Folders();
+
+    /** Scans the system's Audio Units (macOS only; returns false elsewhere). */
+    bool scanAudioUnits();
+    static bool canScanAudioUnits() noexcept;
+
+    /** Forgets all scanned plugins, the blacklist and the dead-man's-pedal. */
+    void clearPluginList();
+
     bool isScanning() const noexcept { return scanning.load(); }
+    juce::String getScanStatus() const;                   // e.g. "SCANNING 3/12: FabFilter Pro-Q 3"
+    int getNumBlacklisted() const { return knownPlugins.getBlacklistedFiles().size(); }
+    juce::StringArray getLastFailedFiles() const { return lastFailedFiles; }
+
+    static juce::File getDefaultVST3Folder();
 
     bool loadPlugin (int slot, const juce::PluginDescription& desc);
     bool loadPlugin (int slot, const juce::PluginDescription& desc, juce::String& errorMessage);
@@ -68,6 +103,7 @@ public:
     void setState (const juce::ValueTree& state);
 
     juce::KnownPluginList&          getKnownPlugins() noexcept   { return knownPlugins; }
+    const juce::KnownPluginList&    getKnownPlugins() const noexcept { return knownPlugins; }
     juce::AudioPluginFormatManager& getFormatManager() noexcept  { return formatManager; }
 
     void addListener (Listener* l)    { listeners.add (l); }
@@ -82,7 +118,14 @@ public:
     juce::KnownPluginList knownPlugins;
 
 private:
-    class ScanThread;
+    void timerCallback() override;   // one scan step
+    bool startScan (juce::AudioPluginFormat& format, juce::StringArray identifiers);
+    void finishScan();
+    void notifyLibraryChanged();
+    static bool isSelf (const juce::String& fileOrIdentifier);
+    static juce::File getDeadMansPedalFile();
+    void saveScanFolders();
+    void loadScanFolders();
 
     static bool isValidSlot (int s) noexcept { return s >= 0 && s < numSlots; }
     std::unique_ptr<juce::AudioPluginInstance> createInstance (const juce::PluginDescription&, juce::String& error);
@@ -109,7 +152,12 @@ private:
 
     std::atomic<juce::AudioPlayHead*> playHead { nullptr };
 
-    std::unique_ptr<ScanThread> scanThread;
+    juce::StringArray scanFolders;                          // message thread only
+    std::unique_ptr<juce::PluginDirectoryScanner> scanner;   // active scan (message thread)
+    std::unique_ptr<juce::FileChooser> folderChooser;
+    juce::String nextScanName;
+    int scanTotal = 0, scanDone = 0;
+    juce::StringArray lastFailedFiles;
     std::atomic<bool> scanning { false };
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
 

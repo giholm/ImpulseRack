@@ -12,62 +12,6 @@ namespace
 }
 
 //==============================================================================
-/** Background scanner: runs PluginDirectoryScanner for every registered format. */
-class VSTHostSection::ScanThread : public juce::Thread
-{
-public:
-    ScanThread (VSTHostSection& o, juce::StringArray paths, std::function<void()> cb)
-        : juce::Thread ("RackPlugin Scanner"), owner (o), searchPaths (std::move (paths)), onComplete (std::move (cb)) {}
-
-    void run() override
-    {
-        const auto deadMansPedal = getSettingsFolder().getChildFile ("ScanDeadMansPedal.txt");
-
-        for (auto* format : owner.formatManager.getFormats())
-        {
-            if (threadShouldExit())
-                break;
-
-            juce::FileSearchPath path;
-            if (searchPaths.isEmpty())
-                path = format->getDefaultLocationsToSearch();
-            else
-                for (auto& p : searchPaths)
-                    path.add (juce::File (p));
-
-            juce::PluginDirectoryScanner scanner (owner.knownPlugins, *format, path, true, deadMansPedal, false);
-            juce::String nameBeingScanned;
-
-            while (! threadShouldExit() && scanner.scanNextFile (true, nameBeingScanned)) {}
-        }
-
-        owner.saveKnownPlugins();
-
-        // Report back on the message thread; `alive` guards against the host being destroyed.
-        auto aliveFlag = owner.alive;
-        auto* ownerPtr = &owner;
-        auto cb = onComplete;
-
-        juce::MessageManager::callAsync ([aliveFlag, ownerPtr, cb]
-        {
-            if (! aliveFlag->load())
-                return;
-
-            ownerPtr->scanning.store (false);
-            ownerPtr->listeners.call ([] (VSTHostSection::Listener& l) { l.scanStateChanged (false); });
-
-            if (cb)
-                cb();
-        });
-    }
-
-private:
-    VSTHostSection& owner;
-    juce::StringArray searchPaths;
-    std::function<void()> onComplete;
-};
-
-//==============================================================================
 VSTHostSection::VSTHostSection()
 {
     for (auto& b : bypassed)
@@ -79,15 +23,19 @@ VSTHostSection::VSTHostSection()
    #endif
 
     scratch.setSize (maxScratchChannels, currentBlockSize);
+
+    // Load the cached plugin list and the user's folders. Never scans automatically.
     loadKnownPlugins();
+    loadScanFolders();
 }
 
 VSTHostSection::~VSTHostSection()
 {
     alive->store (false);
 
-    if (scanThread != nullptr)
-        scanThread->stopThread (10000);
+    stopTimer();
+    scanner.reset();
+    folderChooser.reset();
 
     const juce::ScopedLock sl (slotsLock);
     const juce::ScopedLock cl (chainLock);
@@ -149,21 +97,266 @@ void VSTHostSection::loadKnownPlugins()
     if (file.existsAsFile())
         if (auto xml = juce::parseXML (file))
             knownPlugins.recreateFromXml (*xml);
+
+    // If the host crashed during the previous scan, blacklist the culprit right away
+    // so it shows up as skipped (and is never loaded) without needing a new scan.
+    const auto pedal = getDeadMansPedalFile();
+    if (pedal.existsAsFile() && pedal.getSize() > 0)
+    {
+        juce::PluginDirectoryScanner::applyBlacklistingsFromDeadMansPedal (knownPlugins, pedal);
+        pedal.deleteFile();
+        saveKnownPlugins();
+    }
 }
 
-void VSTHostSection::scanForPlugins (juce::StringArray searchPaths, std::function<void()> onComplete)
+//==============================================================================
+//  Plugin library: user-chosen scan folders
+//==============================================================================
+juce::File VSTHostSection::getDeadMansPedalFile()
 {
-    if (scanning.load())
+    return getSettingsFolder().getChildFile ("ScanDeadMansPedal.txt");
+}
+
+juce::File VSTHostSection::getDefaultVST3Folder()
+{
+   #if JUCE_MAC
+    return juce::File ("~/Library/Audio/Plug-Ins/VST3");
+   #elif JUCE_WINDOWS
+    return juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory)
+               .getChildFile ("Common Files").getChildFile ("VST3");
+   #else
+    return juce::File ("~/.vst3");
+   #endif
+}
+
+void VSTHostSection::saveScanFolders()
+{
+    juce::XmlElement xml ("ScanFolders");
+    for (auto& f : scanFolders)
+        xml.createNewChildElement ("Folder")->setAttribute ("path", f);
+
+    xml.writeTo (getSettingsFolder().getChildFile ("ScanFolders.xml"));
+}
+
+void VSTHostSection::loadScanFolders()
+{
+    scanFolders.clear();
+    const auto file = getSettingsFolder().getChildFile ("ScanFolders.xml");
+
+    if (file.existsAsFile())
+        if (auto xml = juce::parseXML (file))
+            for (auto* e : xml->getChildWithTagNameIterator ("Folder"))
+                scanFolders.addIfNotAlreadyThere (e->getStringAttribute ("path"));
+
+    scanFolders.removeEmptyStrings();
+}
+
+void VSTHostSection::setScanFolders (const juce::StringArray& folders)
+{
+    scanFolders.clear();
+    for (auto& f : folders)
+        if (juce::File::isAbsolutePath (f))
+            scanFolders.addIfNotAlreadyThere (juce::File (f).getFullPathName());
+
+    saveScanFolders();
+    notifyLibraryChanged();
+}
+
+void VSTHostSection::addScanFolder (const juce::File& folder)
+{
+    auto folders = scanFolders;
+    folders.addIfNotAlreadyThere (folder.getFullPathName());
+    setScanFolders (folders);
+}
+
+void VSTHostSection::clearScanFolders()
+{
+    setScanFolders ({});
+}
+
+void VSTHostSection::chooseScanFolder (bool addToExisting)
+{
+    if (isScanning())
         return;
 
-    if (scanThread != nullptr)
-        scanThread->stopThread (2000);   // previous (finished) thread object
+    auto startDir = scanFolders.isEmpty() ? getDefaultVST3Folder() : juce::File (scanFolders[0]);
+    if (! startDir.isDirectory())
+        startDir = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+
+    folderChooser = std::make_unique<juce::FileChooser> ("Select your VST3 plug-in folder", startDir);
+
+    static constexpr int chooserFlags = juce::FileBrowserComponent::openMode
+                                      | juce::FileBrowserComponent::canSelectDirectories;
+
+    auto aliveFlag = alive;
+    folderChooser->launchAsync (chooserFlags, [this, aliveFlag, addToExisting] (const juce::FileChooser& fc)
+    {
+        if (! aliveFlag->load())
+            return;
+
+        const auto folder = fc.getResult();
+        if (! folder.isDirectory())
+            return;   // cancelled
+
+        if (addToExisting)
+            addScanFolder (folder);
+        else
+            setScanFolders ({ folder.getFullPathName() });
+
+        scanVST3Folders();   // explicit user action -> scan the chosen folder(s) now
+    });
+}
+
+//==============================================================================
+//  Scanning (message thread, one file per timer tick)
+//==============================================================================
+bool VSTHostSection::isSelf (const juce::String& fileOrIdentifier)
+{
+    // VST3 / AU bundles of this plug-in ...
+    const auto name = juce::File::isAbsolutePath (fileOrIdentifier)
+                          ? juce::File (fileOrIdentifier).getFileNameWithoutExtension()
+                          : juce::String();
+
+    if (name.equalsIgnoreCase ("RackPlugin") || name.equalsIgnoreCase ("ImpulseRack"))
+        return true;
+
+    // ... and AU identifiers, which look like "AudioUnit:Effects/aufx,RKPL,Myst".
+    return fileOrIdentifier.containsIgnoreCase ("RKPL,Myst");
+}
+
+bool VSTHostSection::scanVST3Folders()
+{
+    if (isScanning() || scanFolders.isEmpty())
+        return false;
+
+    for (auto* format : formatManager.getFormats())
+    {
+        if (format->getName() != juce::VST3PluginFormat::getFormatName())
+            continue;
+
+        juce::FileSearchPath path;
+        for (auto& f : scanFolders)
+            if (juce::File (f).isDirectory())
+                path.add (juce::File (f));
+
+        path.removeRedundantPaths();
+        return startScan (*format, format->searchPathsForPlugins (path, true, false));
+    }
+
+    return false;
+}
+
+bool VSTHostSection::canScanAudioUnits() noexcept
+{
+   #if JUCE_PLUGINHOST_AU && JUCE_MAC
+    return true;
+   #else
+    return false;
+   #endif
+}
+
+bool VSTHostSection::scanAudioUnits()
+{
+    if (isScanning() || ! canScanAudioUnits())
+        return false;
+
+    for (auto* format : formatManager.getFormats())
+        if (format->getName() == "AudioUnit")
+            return startScan (*format, format->searchPathsForPlugins ({}, true, false));
+
+    return false;
+}
+
+bool VSTHostSection::startScan (juce::AudioPluginFormat& format, juce::StringArray identifiers)
+{
+    // Never scan ourselves (loading RackPlugin inside RackPlugin is pointless and risky).
+    for (int i = identifiers.size(); --i >= 0;)
+        if (isSelf (identifiers[i]))
+            identifiers.remove (i);
+
+    // Empty search path: the scanner gets exactly our filtered list. Setting the list
+    // also applies the dead-man's-pedal: anything that crashed last time is
+    // blacklisted (and therefore skipped by KnownPluginList::scanAndAddFile).
+    scanner = std::make_unique<juce::PluginDirectoryScanner> (knownPlugins, format, juce::FileSearchPath(),
+                                                              true, getDeadMansPedalFile(), false);
+    scanner->setFilesOrIdentifiersToScan (identifiers);
+
+    scanTotal    = identifiers.size();
+    scanDone     = 0;
+    nextScanName = scanner->getNextPluginFileThatWillBeScanned();
+    lastFailedFiles.clear();
 
     scanning.store (true);
     listeners.call ([] (Listener& l) { l.scanStateChanged (true); });
 
-    scanThread = std::make_unique<ScanThread> (*this, std::move (searchPaths), std::move (onComplete));
-    scanThread->startThread();
+    startTimer (15);
+    return true;
+}
+
+void VSTHostSection::timerCallback()
+{
+    if (scanner == nullptr)
+    {
+        stopTimer();
+        return;
+    }
+
+    juce::String name;
+    const bool more = scanner->scanNextFile (true, name);   // dead-man's-pedal is written around this call
+    ++scanDone;
+
+    if (! more)
+    {
+        finishScan();
+        return;
+    }
+
+    nextScanName = scanner->getNextPluginFileThatWillBeScanned();
+    listeners.call ([] (Listener& l) { l.scanStateChanged (true); });
+}
+
+void VSTHostSection::finishScan()
+{
+    stopTimer();
+
+    if (scanner != nullptr)
+        lastFailedFiles = scanner->getFailedFiles();
+
+    scanner.reset();   // calls KnownPluginList::scanFinished()
+    knownPlugins.sort (juce::KnownPluginList::sortAlphabetically, true);
+    saveKnownPlugins();
+
+    scanning.store (false);
+    nextScanName.clear();
+    listeners.call ([] (Listener& l) { l.scanStateChanged (false); });
+    notifyLibraryChanged();
+}
+
+juce::String VSTHostSection::getScanStatus() const
+{
+    if (! isScanning())
+        return {};
+
+    return "SCANNING " + juce::String (juce::jmin (scanDone + 1, juce::jmax (1, scanTotal)))
+         + "/" + juce::String (scanTotal)
+         + (nextScanName.isNotEmpty() ? ": " + nextScanName : juce::String());
+}
+
+void VSTHostSection::clearPluginList()
+{
+    if (isScanning())
+        return;
+
+    knownPlugins.clear();
+    knownPlugins.clearBlacklistedFiles();
+    getDeadMansPedalFile().deleteFile();
+    saveKnownPlugins();
+    notifyLibraryChanged();
+}
+
+void VSTHostSection::notifyLibraryChanged()
+{
+    listeners.call ([] (Listener& l) { l.libraryChanged(); });
 }
 
 //==============================================================================

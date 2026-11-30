@@ -35,6 +35,7 @@ private:
     void slotAboutToChange (int changedSlot) override;
     void slotChanged (int changedSlot) override;
     void scanStateChanged (bool isScanning) override;
+    void libraryChanged() override;
 
     void showLoadMenu();
     void openEditor();
