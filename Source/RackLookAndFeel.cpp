@@ -71,7 +71,7 @@ juce::Font RackLookAndFeel::getMonoFont (float height, int styleFlags)
         return juce::Font::getDefaultMonospacedFontName();
     }();
 
-    return juce::Font (faceName, height, styleFlags);
+    return juce::Font (juce::FontOptions (faceName, height, styleFlags));
 }
 
 juce::Font RackLookAndFeel::getLabelFont (juce::Label& label)

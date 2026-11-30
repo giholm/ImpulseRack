@@ -187,7 +187,7 @@ void PluginSlotComponent::openEditor()
         return;
     }
 
-    juce::AudioProcessorEditor* editor = plugin->hasEditor() ? plugin->createEditorIfNeeded() : nullptr;
+    juce::AudioProcessorEditor* editor = plugin->hasEditor() ? plugin->createEditorAndMakeActive() : nullptr;
     if (editor == nullptr)
         editor = new juce::GenericAudioProcessorEditor (*plugin);
 
