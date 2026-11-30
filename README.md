@@ -83,3 +83,17 @@ GitHub Apps cannot push workflow files, so the workflow is stored at `ci/build.y
 
 - **Web:** on GitHub click *Add file → Create new file*, name it `.github/workflows/build.yml`, paste the contents of `ci/build.yml`, and commit to `main`; or
 - **Locally:** `mkdir -p .github/workflows && git mv ci/build.yml .github/workflows/build.yml && git commit -m "Enable CI" && git push`
+
+## Testing the macOS build from CI
+
+1. On GitHub open **Actions → Build →** the latest green run and download the **RackPlugin-macOS** artefact. Unzip it, then unzip `RackPlugin-macOS.zip` inside it.
+2. Copy the plugins into place:
+   ```bash
+   cp -R dist/RackPlugin.vst3      ~/Library/Audio/Plug-Ins/VST3/
+   cp -R dist/RackPlugin.component ~/Library/Audio/Plug-Ins/Components/
+   ```
+3. The plugins are ad-hoc signed, not notarized, so remove the download quarantine flag or macOS will block them:
+   ```bash
+   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/RackPlugin.vst3 ~/Library/Audio/Plug-Ins/Components/RackPlugin.component
+   ```
+4. Restart your DAW and rescan (Logic: *Settings → Plug-in Manager → Reset & Rescan*). It appears as **MyStudio → RackPlugin**.
