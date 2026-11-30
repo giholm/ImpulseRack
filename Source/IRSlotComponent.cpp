@@ -33,22 +33,10 @@ IRSlotComponent::IRSlotComponent (int slotIndex, IRSection& section)
     gainSlider.onValueChange = [this] { irSection.setGainDb (slot, (float) gainSlider.getValue()); };
     addAndMakeVisible (gainSlider);
 
-    // Mix knob (0..100 %)
-    mixSlider.setRange (0.0, 100.0, 0.1);
-    mixSlider.setTextValueSuffix (" %");
-    mixSlider.setDoubleClickReturnValue (true, 100.0);
-    mixSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 16);
-    mixSlider.onValueChange = [this] { irSection.setMix (slot, (float) mixSlider.getValue() / 100.0f); };
-    addAndMakeVisible (mixSlider);
-
-    for (auto* l : { &gainLabel, &mixLabel })
-    {
-        l->setJustificationType (juce::Justification::centred);
-        l->setColour (juce::Label::textColourId, RackColours::accent);
-        addAndMakeVisible (*l);
-    }
+    gainLabel.setJustificationType (juce::Justification::centred);
+    gainLabel.setColour (juce::Label::textColourId, RackColours::accent);
     gainLabel.setText ("GAIN", juce::dontSendNotification);
-    mixLabel.setText ("MIX", juce::dontSendNotification);
+    addAndMakeVisible (gainLabel);
 
     irSection.addChangeListener (this);
     refreshFromSection();
@@ -67,7 +55,6 @@ void IRSlotComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 void IRSlotComponent::refreshFromSection()
 {
     gainSlider.setValue (irSection.getGainDb (slot), juce::dontSendNotification);
-    mixSlider.setValue (irSection.getMix (slot) * 100.0, juce::dontSendNotification);
 
     const bool bypassed = irSection.isBypassed (slot);
     bypassButton.setToggleState (bypassed, juce::dontSendNotification);
@@ -88,10 +75,10 @@ void IRSlotComponent::openFileChooser()
     fileChooser = std::make_unique<juce::FileChooser> ("Select an impulse response", startDir,
                                                        "*.wav;*.aif;*.aiff;*.flac");
 
-    const auto flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    const auto chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
 
     juce::Component::SafePointer<IRSlotComponent> safeThis (this);
-    fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+    fileChooser->launchAsync (chooserFlags, [safeThis] (const juce::FileChooser& fc)
     {
         if (safeThis == nullptr)
             return;
@@ -121,12 +108,6 @@ void IRSlotComponent::resized()
     fileLabel.setBounds (area.removeFromTop (22));
     area.removeFromTop (4);
 
-    auto knobs = area;
-    auto left  = knobs.removeFromLeft (knobs.getWidth() / 2);
-    auto right = knobs;
-
-    gainLabel.setBounds (left.removeFromTop (16));
-    gainSlider.setBounds (left);
-    mixLabel.setBounds (right.removeFromTop (16));
-    mixSlider.setBounds (right);
+    gainLabel.setBounds (area.removeFromTop (16));
+    gainSlider.setBounds (area);
 }

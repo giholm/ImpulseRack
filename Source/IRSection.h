@@ -1,6 +1,8 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_data_structures/juce_data_structures.h>
+#include <juce_events/juce_events.h>
 #include <juce_dsp/juce_dsp.h>
 #include <atomic>
 #include <array>
@@ -11,18 +13,19 @@
 
     This is a plain DSP helper owned by the AudioProcessor (it is NOT an
     AudioProcessor itself). It holds two juce::dsp::Convolution engines (IR A
-    and IR B) and blends them:
+    and IR B). Each IR is fully wet (100 % convolved) and scaled by its own gain;
+    the two are combined with an equal-power crossfade:
 
-        slotOut[s] = (dry * (1 - mix[s]) + wet[s] * mix[s]) * gain[s]
-        output     = (slotOut[A] + slotOut[B])  (normalised by number of active slots)
+        wetA'  = convA(in) * gainA        wetB' = convB(in) * gainB
+        output = wetA' * cos(blend * pi/2) + wetB' * sin(blend * pi/2)
 
-    Normalisation: when both slots are active their outputs are averaged so the
-    level stays at unity when both mixes are 0 (otherwise the dry signal would
-    be doubled). When both slots are bypassed, the dry signal passes through.
-    Bypass transitions are smoothed so toggling never clicks.
+    blend: 0 = only IR A, 1 = only IR B, 0.5 = equal mix (default).
+    If only one IR is active (the other bypassed or not loaded) that IR is output
+    at full level and the blend is ignored. If neither is active the dry input
+    passes through. Every transition is smoothed so toggling never clicks.
 
     Threading:
-      - Parameters (gain/mix/bypass) are std::atomic and may be set from any thread.
+      - Parameters (gain/blend/bypass) are std::atomic and may be set from any thread.
       - loadIR() may be called from any thread; juce::dsp::Convolution decodes and
         prepares the impulse response on its own background thread and swaps it in
         lock-free on the audio thread.
@@ -63,8 +66,8 @@ public:
     void  setGainDb (int slot, float newGainDb);
     float getGainDb (int slot) const;
 
-    void  setMix (int slot, float newMix);           // 0 = dry, 1 = fully convolved
-    float getMix (int slot) const;
+    void  setBlend (float newBlend);                 // 0 = only IR A, 1 = only IR B
+    float getBlend() const;
 
     void  setBypassed (int slot, bool shouldBypass);
     bool  isBypassed (int slot) const;
@@ -87,11 +90,9 @@ private:
 
     juce::dsp::Convolution& conv   (int slot) noexcept { return slot == 0 ? irA : irB; }
     std::atomic<float>&     gain   (int slot) noexcept { return slot == 0 ? gainA : gainB; }
-    std::atomic<float>&     mix    (int slot) noexcept { return slot == 0 ? mixA : mixB; }
     std::atomic<bool>&      bypass (int slot) noexcept { return slot == 0 ? bypassA : bypassB; }
 
     const std::atomic<float>& gain   (int slot) const noexcept { return slot == 0 ? gainA : gainB; }
-    const std::atomic<float>& mix    (int slot) const noexcept { return slot == 0 ? mixA : mixB; }
     const std::atomic<bool>&  bypass (int slot) const noexcept { return slot == 0 ? bypassA : bypassB; }
 
     //==========================================================================
@@ -100,15 +101,17 @@ private:
 
     // User parameters (written by UI / state restore, read by the audio thread)
     std::atomic<float> gainA { 0.0f },  gainB { 0.0f };    // dB
-    std::atomic<float> mixA  { 1.0f },  mixB  { 1.0f };    // 0..1
+    std::atomic<float> blend { 0.5f };                     // 0 = A .. 1 = B
     std::atomic<bool>  bypassA { false }, bypassB { false };
     std::array<std::atomic<bool>, numSlots> loaded;        // has an IR been loaded?
 
     // Per-slot smoothers (audio thread only)
-    std::array<juce::SmoothedValue<float>, numSlots> gainSmoothers, mixSmoothers, levelSmoothers;
+    // levelSmoothers fade a slot in/out when it becomes (in)active (bypass / IR loaded).
+    std::array<juce::SmoothedValue<float>, numSlots> gainSmoothers, levelSmoothers;
+    juce::SmoothedValue<float> blendSmoother;
 
     // Scratch buffers allocated in prepare()
-    juce::AudioBuffer<float> dryBuffer;
+    juce::AudioBuffer<float> dryBuffer;   // copy of the input (for dry pass-through)
     std::array<juce::AudioBuffer<float>, numSlots> wetBuffers;
 
     // File paths of the loaded IRs (message thread / state, guarded by fileLock)

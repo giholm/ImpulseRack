@@ -1,4 +1,5 @@
 #include "IRSection.h"
+#include <cmath>
 
 const juce::Identifier IRSection::stateType { "IRSection" };
 
@@ -9,7 +10,8 @@ namespace
     const juce::Identifier propPath     { "path" };
     const juce::Identifier propRelPath  { "relativePath" };
     const juce::Identifier propGainDb   { "gainDb" };
-    const juce::Identifier propMix      { "mix" };
+    const juce::Identifier propBlend    { "blend" };   // on the IRSection root
+    // Note: older sessions stored a per-slot "mix" property; it is simply ignored now.
     const juce::Identifier propBypassed { "bypassed" };
 
     constexpr double smoothingSeconds = 0.05;
@@ -49,13 +51,11 @@ void IRSection::prepare (double sampleRate, int maximumBlockSize, int numChannel
         wetBuffers[(size_t) s].setSize (preparedChannels, blockSize, false, true, false);
 
         gainSmoothers[(size_t) s] .reset (currentSampleRate, smoothingSeconds);
-        mixSmoothers[(size_t) s]  .reset (currentSampleRate, smoothingSeconds);
         levelSmoothers[(size_t) s].reset (currentSampleRate, smoothingSeconds);
-
-        gainSmoothers[(size_t) s] .setCurrentAndTargetValue (juce::Decibels::decibelsToGain (gain (s).load()));
-        mixSmoothers[(size_t) s]  .setCurrentAndTargetValue (mix (s).load());
-        levelSmoothers[(size_t) s].setCurrentAndTargetValue (bypass (s).load() ? 0.0f : 1.0f);
     }
+
+    blendSmoother.reset (currentSampleRate, smoothingSeconds);
+    reset();
 }
 
 void IRSection::reset()
@@ -65,10 +65,12 @@ void IRSection::reset()
 
     for (int s = 0; s < numSlots; ++s)
     {
+        const bool active = loaded[(size_t) s].load() && ! bypass (s).load();
         gainSmoothers[(size_t) s] .setCurrentAndTargetValue (juce::Decibels::decibelsToGain (gain (s).load()));
-        mixSmoothers[(size_t) s]  .setCurrentAndTargetValue (mix (s).load());
-        levelSmoothers[(size_t) s].setCurrentAndTargetValue (bypass (s).load() ? 0.0f : 1.0f);
+        levelSmoothers[(size_t) s].setCurrentAndTargetValue (active ? 1.0f : 0.0f);
     }
+
+    blendSmoother.setCurrentAndTargetValue (blend.load());
 }
 
 //==============================================================================
@@ -140,17 +142,16 @@ void IRSection::process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
     for (int s = 0; s < numSlots; ++s)
     {
         const auto idx = (size_t) s;
-        const bool isBypassed = bypass (s).load();
+        // A slot is "active" only when it has an IR and is not bypassed.
+        const bool active = loaded[idx].load() && ! bypass (s).load();
 
         gainSmoothers[idx] .setTargetValue (juce::Decibels::decibelsToGain (gain (s).load()));
-        mixSmoothers[idx]  .setTargetValue (mix (s).load());
-        levelSmoothers[idx].setTargetValue (isBypassed ? 0.0f : 1.0f);
+        levelSmoothers[idx].setTargetValue (active ? 1.0f : 0.0f);
 
         // Only run the (expensive) convolution when the slot is audible: active,
-        // or still fading out after being bypassed. A slot without an IR is a
-        // dry pass-through (its wet buffer already contains the dry signal).
-        const bool audible = ! isBypassed || levelSmoothers[idx].isSmoothing()
-                                          || levelSmoothers[idx].getCurrentValue() > 0.0f;
+        // or still fading out after being bypassed.
+        const bool audible = active || levelSmoothers[idx].isSmoothing()
+                                    || levelSmoothers[idx].getCurrentValue() > 0.0f;
 
         if (loaded[idx].load() && audible)
         {
@@ -163,8 +164,13 @@ void IRSection::process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
         }
     }
 
-    // Per-sample blend: each slot = dry*(1-mix) + wet*mix, scaled by its gain,
-    // then the active slots are summed (and normalised) into the output.
+    blendSmoother.setTargetValue (blend.load());
+
+    // Per-sample combine. Each IR is 100 % wet, scaled by its gain. Weights:
+    //   both active : equal-power crossfade  wA = cos(b*pi/2), wB = sin(b*pi/2)
+    //   one active  : that IR at full level (blend ignored)
+    //   none active : dry pass-through
+    // lA/lB (0..1) fade smoothly between these cases so bypass/load never clicks.
     const float* dry[2] = { dryBuffer.getReadPointer (0),
                             dryBuffer.getReadPointer (juce::jmin (1, numChannels - 1)) };
     const float* wetA[2] = { wetBuffers[0].getReadPointer (0),
@@ -175,21 +181,21 @@ void IRSection::process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
     for (int i = 0; i < numSamples; ++i)
     {
         const float gA = gainSmoothers[0].getNextValue(),  gB = gainSmoothers[1].getNextValue();
-        const float mA = mixSmoothers[0].getNextValue(),   mB = mixSmoothers[1].getNextValue();
         const float lA = levelSmoothers[0].getNextValue(), lB = levelSmoothers[1].getNextValue();
+        const float b  = blendSmoother.getNextValue();
 
-        const float levelSum = lA + lB;
-        const float norm     = 1.0f / juce::jmax (1.0f, levelSum);
-        const float dryAmt   = juce::jmax (0.0f, 1.0f - levelSum);   // dry passes when both bypassed
+        const float angle = b * juce::MathConstants<float>::halfPi;
+        const float cA = std::cos (angle), cB = std::sin (angle);
+
+        // When the other slot is inactive, the crossfade weight is replaced by 1.
+        const float wA     = lA * (lB * cA + (1.0f - lB));
+        const float wB     = lB * (lA * cB + (1.0f - lA));
+        const float dryAmt = (1.0f - lA) * (1.0f - lB);
 
         for (int ch = 0; ch < numChannels; ++ch)
-        {
-            const float d     = dry[ch][i];
-            const float outA  = (d * (1.0f - mA) + wetA[ch][i] * mA) * gA;
-            const float outB  = (d * (1.0f - mB) + wetB[ch][i] * mB) * gB;
-
-            buffer.setSample (ch, i, (lA * outA + lB * outB) * norm + d * dryAmt);
-        }
+            buffer.setSample (ch, i, wetA[ch][i] * gA * wA
+                                   + wetB[ch][i] * gB * wB
+                                   + dry[ch][i] * dryAmt);
     }
 }
 
@@ -205,15 +211,14 @@ float IRSection::getGainDb (int slot) const
     return isValidSlot (slot) ? gain (slot).load() : 0.0f;
 }
 
-void IRSection::setMix (int slot, float newMix)
+void IRSection::setBlend (float newBlend)
 {
-    if (isValidSlot (slot))
-        mix (slot).store (juce::jlimit (0.0f, 1.0f, newMix));
+    blend.store (juce::jlimit (0.0f, 1.0f, newBlend));
 }
 
-float IRSection::getMix (int slot) const
+float IRSection::getBlend() const
 {
-    return isValidSlot (slot) ? mix (slot).load() : 1.0f;
+    return blend.load();
 }
 
 void IRSection::setBypassed (int slot, bool shouldBypass)
@@ -252,6 +257,7 @@ int IRSection::getLatency() const
 juce::ValueTree IRSection::getState() const
 {
     juce::ValueTree state (stateType);
+    state.setProperty (propBlend, (double) getBlend(), nullptr);
 
     for (int s = 0; s < numSlots; ++s)
     {
@@ -264,7 +270,6 @@ juce::ValueTree IRSection::getState() const
                                                                  : file.getRelativePathFrom (getRelativeBase()),
                               nullptr);
         slotTree.setProperty (propGainDb,   (double) getGainDb (s),              nullptr);
-        slotTree.setProperty (propMix,      (double) getMix (s),                 nullptr);
         slotTree.setProperty (propBypassed, isBypassed (s),                      nullptr);
 
         state.appendChild (slotTree, nullptr);
@@ -278,6 +283,8 @@ void IRSection::setState (const juce::ValueTree& state)
     if (! state.hasType (stateType))
         return;
 
+    setBlend ((float) (double) state.getProperty (propBlend, 0.5));   // default for old sessions
+
     for (int i = 0; i < state.getNumChildren(); ++i)
     {
         const auto slotTree = state.getChild (i);
@@ -290,7 +297,6 @@ void IRSection::setState (const juce::ValueTree& state)
             continue;
 
         setGainDb   (s, (float) (double) slotTree.getProperty (propGainDb, 0.0));
-        setMix      (s, (float) (double) slotTree.getProperty (propMix, 1.0));
         setBypassed (s, (bool) slotTree.getProperty (propBypassed, false));
 
         // Resolve the IR file: absolute path first, then relative-to-Documents.

@@ -16,6 +16,39 @@ RackPluginEditor::RackPluginEditor (RackPluginProcessor& p)
     addAndMakeVisible (irSlotA);
     addAndMakeVisible (irSlotB);
 
+    // BLEND knob: 0 = only IR A, 1 = only IR B (equal-power crossfade in IRSection)
+    auto& ir = p.getIRSection();
+    blendSlider.setRange (0.0, 1.0, 0.01);
+    blendSlider.setDoubleClickReturnValue (true, 0.5);
+    blendSlider.textFromValueFunction = [] (double v)
+    {
+        const int b = juce::roundToInt (v * 100.0);
+        return "A" + juce::String (100 - b) + " / B" + juce::String (b);
+    };
+    blendSlider.valueFromTextFunction = [] (const juce::String& t)
+    {
+        // Accept a plain number (0..1, or 0..100 if > 1) or "A.. / B.." text.
+        const auto bPart = t.fromLastOccurrenceOf ("B", false, true);
+        const double v = (bPart.isNotEmpty() ? bPart : t).retainCharacters ("0123456789.").getDoubleValue();
+        return juce::jlimit (0.0, 1.0, v > 1.0 ? v / 100.0 : v);
+    };
+    blendSlider.setValue (ir.getBlend(), juce::dontSendNotification);
+    blendSlider.onValueChange = [this] { rackProcessor.getIRSection().setBlend ((float) blendSlider.getValue()); };
+    blendSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);   // after the formatters so the text uses them
+    addAndMakeVisible (blendSlider);
+
+    blendLabel.setText ("BLEND", juce::dontSendNotification);
+    blendALabel.setText ("A", juce::dontSendNotification);
+    blendBLabel.setText ("B", juce::dontSendNotification);
+    for (auto* l : { &blendLabel, &blendALabel, &blendBLabel })
+    {
+        l->setJustificationType (juce::Justification::centred);
+        l->setColour (juce::Label::textColourId, RackColours::accent);
+        addAndMakeVisible (*l);
+    }
+
+    ir.addChangeListener (this);
+
     for (int i = 0; i < VSTHostSection::numSlots; ++i)
     {
         pluginSlots[(size_t) i] = std::make_unique<PluginSlotComponent> (i, p.getVSTHost());
@@ -31,12 +64,20 @@ RackPluginEditor::RackPluginEditor (RackPluginProcessor& p)
 
 RackPluginEditor::~RackPluginEditor()
 {
+    rackProcessor.getIRSection().removeChangeListener (this);
+
     // Destroy slot components (and their plugin editor windows) before the LookAndFeel.
     slotViewport.setViewedComponent (nullptr, false);
     for (auto& s : pluginSlots)
         s.reset();
 
     setLookAndFeel (nullptr);
+}
+
+//==============================================================================
+void RackPluginEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    blendSlider.setValue (rackProcessor.getIRSection().getBlend(), juce::dontSendNotification);
 }
 
 //==============================================================================
@@ -106,10 +147,19 @@ void RackPluginEditor::resized()
     irPanel.setBounds (irArea);
     auto irInner = irArea.reduced (14, 10);
     irInner.removeFromTop (RackLookAndFeel::panelTitleHeight);
-    const int half = (irInner.getWidth() - 10) / 2;
+    constexpr int blendW = 130, gap = 8;
+    const int half = (irInner.getWidth() - blendW - 2 * gap) / 2;
     irSlotA.setBounds (irInner.removeFromLeft (half));
-    irInner.removeFromLeft (10);
-    irSlotB.setBounds (irInner);
+    irSlotB.setBounds (irInner.removeFromRight (half));
+    irInner.reduce (gap, 0);
+
+    // Centre column: "BLEND" title, knob, and A / B end labels under the knob's ends
+    auto blendArea = irInner.reduced (0, 6);
+    blendLabel.setBounds (blendArea.removeFromTop (18));
+    auto ends = blendArea.removeFromBottom (16);
+    blendALabel.setBounds (ends.removeFromLeft (24));
+    blendBLabel.setBounds (ends.removeFromRight (24));
+    blendSlider.setBounds (blendArea);
 
     area.removeFromTop (8);
 

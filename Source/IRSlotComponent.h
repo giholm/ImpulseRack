@@ -6,7 +6,7 @@
 
 //==============================================================================
 /**
-    UI for one IR slot (A or B): load button, file name, gain + mix knobs,
+    UI for one IR slot (A or B): load button, file name, gain (volume) knob,
     bypass toggle with LED. All controls write straight into IRSection's atomic
     parameters; the component listens to IRSection change messages so it
     refreshes after state restore.
@@ -34,8 +34,7 @@ private:
     RackLed led;
     juce::Label fileLabel;
     juce::Slider gainSlider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
-    juce::Slider mixSlider  { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
-    juce::Label gainLabel, mixLabel;
+    juce::Label gainLabel;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
 

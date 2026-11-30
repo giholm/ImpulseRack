@@ -54,7 +54,7 @@ public:
                 return;
 
             ownerPtr->scanning.store (false);
-            ownerPtr->listeners.call ([] (Listener& l) { l.scanStateChanged (false); });
+            ownerPtr->listeners.call ([] (VSTHostSection::Listener& l) { l.scanStateChanged (false); });
 
             if (cb)
                 cb();

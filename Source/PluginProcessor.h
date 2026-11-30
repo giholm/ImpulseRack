@@ -10,7 +10,7 @@
     RackPluginProcessor — top-level AudioProcessor.
 
     Signal flow per block:
-        input -> VSTHostSection (slot 1 -> ... -> slot 5) -> IRSection (A/B blend) -> output
+        input -> IRSection (IR A + IR B, equal-power blend) -> VSTHostSection (slot 1 -> ... -> slot 5) -> output
 
     Reported latency = IR convolution latency + sum of the active hosted plugins'
     latencies (the chain is serial, so latencies add). A low-rate timer re-checks

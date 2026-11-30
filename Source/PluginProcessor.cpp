@@ -46,16 +46,17 @@ void RackPluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, buffer.getNumSamples());
 
-    // 1) Hosted plugin chain (slot 1 -> 5)
+    // 1) Dual IR loader (A/B equal-power blend), written in place
+    irSection.process (buffer, midi);
+
+    // 2) Hosted plugin chain (slot 1 -> 5) processes the IR output
     vstHost.setPlayHead (getPlayHead());
     vstHost.processChain (buffer, midi);
-
-    // 2) Dual IR blend, written in place into the output buffer
-    irSection.process (buffer, midi);
 }
 
 void RackPluginProcessor::updateLatency()
 {
+    // Serial chain (IR section -> plugin slots): latencies add, independent of order.
     const int total = irSection.getLatency() + vstHost.getTotalLatency();
 
     if (total != getLatencySamples())

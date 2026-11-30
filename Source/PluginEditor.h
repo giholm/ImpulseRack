@@ -10,10 +10,11 @@
 /**
     800 x 700 rack-style editor:
       - header with "RACK PLUGIN" title,
-      - IR panel with IR A / IR B side by side,
+      - IR panel: IR A | shared BLEND knob (A..B) | IR B,
       - plugin-chain panel with five slots inside a Viewport.
 */
-class RackPluginEditor : public juce::AudioProcessorEditor
+class RackPluginEditor : public juce::AudioProcessorEditor,
+                         private juce::ChangeListener
 {
 public:
     explicit RackPluginEditor (RackPluginProcessor&);
@@ -23,6 +24,8 @@ public:
     void resized() override;
 
 private:
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;   // IRSection state restored
+
     RackPluginProcessor& rackProcessor;
 
     // Declared first so it outlives every child component.
@@ -30,6 +33,10 @@ private:
 
     juce::GroupComponent irPanel, vstPanel;
     IRSlotComponent irSlotA, irSlotB;
+
+    // Shared A/B blend control in the middle of the IR panel
+    juce::Slider blendSlider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
+    juce::Label blendLabel, blendALabel, blendBLabel;
 
     juce::Viewport slotViewport;
     juce::Component slotContainer;
