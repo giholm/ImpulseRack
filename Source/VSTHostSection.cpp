@@ -1,4 +1,5 @@
 #include "VSTHostSection.h"
+#include <mutex>
 
 const juce::Identifier VSTHostSection::stateType { "VSTHost" };
 
@@ -78,9 +79,29 @@ void VSTHostSection::release()
 //==============================================================================
 juce::File VSTHostSection::getSettingsFolder()
 {
-    auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                   .getChildFile ("MyStudio").getChildFile ("RackPlugin");
+    const auto vendorDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                               .getChildFile ("MyStudio");
+    auto dir = vendorDir.getChildFile ("ImpulseRack");
     dir.createDirectory();
+
+    // One-time migration from the pre-rename settings folder (MyStudio/RackPlugin):
+    // copy any file that does not yet exist in the new folder. The old folder is left untouched.
+    static std::once_flag migrated;
+    std::call_once (migrated, [&dir, &vendorDir]
+    {
+        const auto legacyDir = vendorDir.getChildFile ("RackPlugin");
+        if (! legacyDir.isDirectory())
+            return;
+
+        for (auto* name : { "KnownPlugins.xml", "ScanFolders.xml", "ScanDeadMansPedal.txt" })
+        {
+            const auto src = legacyDir.getChildFile (name);
+            const auto dst = dir.getChildFile (name);
+            if (src.existsAsFile() && ! dst.exists())
+                src.copyFileTo (dst);
+        }
+    });
+
     return dir;
 }
 
@@ -269,7 +290,8 @@ bool VSTHostSection::scanAudioUnits()
 
 bool VSTHostSection::startScan (juce::AudioPluginFormat& format, juce::StringArray identifiers)
 {
-    // Never scan ourselves (loading RackPlugin inside RackPlugin is pointless and risky).
+    // Never scan ourselves (loading ImpulseRack inside ImpulseRack is pointless and risky;
+    // older builds were called RackPlugin, so both names are skipped).
     for (int i = identifiers.size(); --i >= 0;)
         if (isSelf (identifiers[i]))
             identifiers.remove (i);
@@ -424,7 +446,7 @@ bool VSTHostSection::loadPlugin (int slot, const juce::PluginDescription& desc, 
 
     if (instance == nullptr)
     {
-        DBG ("RackPlugin: failed to load " << desc.name << ": " << errorMessage);
+        DBG ("ImpulseRack: failed to load " << desc.name << ": " << errorMessage);
         return false;
     }
 
@@ -609,7 +631,7 @@ void VSTHostSection::setState (const juce::ValueTree& state)
 
         if (instance == nullptr)
         {
-            DBG ("RackPlugin: could not restore slot " << i << " (" << desc.name << "): " << error);
+            DBG ("ImpulseRack: could not restore slot " << i << " (" << desc.name << "): " << error);
             unloadPlugin (i);
             continue;
         }

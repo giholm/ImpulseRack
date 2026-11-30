@@ -1,10 +1,14 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
-namespace { const juce::Identifier rootType { "RackPluginState" }; }
+namespace
+{
+    const juce::Identifier rootType       { "ImpulseRackState" };
+    const juce::Identifier legacyRootType { "RackPluginState" };  // sessions saved before the ImpulseRack rename
+}
 
 //==============================================================================
-RackPluginProcessor::RackPluginProcessor()
+ImpulseRackProcessor::ImpulseRackProcessor()
     : juce::AudioProcessor (BusesProperties()
                                 .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                                 .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -13,33 +17,33 @@ RackPluginProcessor::RackPluginProcessor()
     startTimerHz (2);
 }
 
-RackPluginProcessor::~RackPluginProcessor()
+ImpulseRackProcessor::~ImpulseRackProcessor()
 {
     stopTimer();
     vstHost.onChainChanged = nullptr;
 }
 
 //==============================================================================
-void RackPluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+void ImpulseRackProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     irSection.prepare (sampleRate, samplesPerBlock, 2);
     vstHost.prepare (sampleRate, samplesPerBlock);
     updateLatency();
 }
 
-void RackPluginProcessor::releaseResources()
+void ImpulseRackProcessor::releaseResources()
 {
     vstHost.release();
     irSection.reset();
 }
 
-bool RackPluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+bool ImpulseRackProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo()
         && layouts.getMainInputChannelSet()  == juce::AudioChannelSet::stereo();
 }
 
-void RackPluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+void ImpulseRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -54,7 +58,7 @@ void RackPluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     vstHost.processChain (buffer, midi);
 }
 
-void RackPluginProcessor::updateLatency()
+void ImpulseRackProcessor::updateLatency()
 {
     // Serial chain (IR section -> plugin slots): latencies add, independent of order.
     const int total = irSection.getLatency() + vstHost.getTotalLatency();
@@ -64,13 +68,13 @@ void RackPluginProcessor::updateLatency()
 }
 
 //==============================================================================
-juce::AudioProcessorEditor* RackPluginProcessor::createEditor()
+juce::AudioProcessorEditor* ImpulseRackProcessor::createEditor()
 {
-    return new RackPluginEditor (*this);
+    return new ImpulseRackEditor (*this);
 }
 
 //==============================================================================
-void RackPluginProcessor::getStateInformation (juce::MemoryBlock& destData)
+void ImpulseRackProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::ValueTree root (rootType);
     root.setProperty ("version", 1, nullptr);
@@ -81,14 +85,14 @@ void RackPluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         copyXmlToBinary (*xml, destData);
 }
 
-void RackPluginProcessor::setStateInformation (const void* data, int sizeInBytes)
+void ImpulseRackProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     const auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr)
         return;
 
     const auto root = juce::ValueTree::fromXml (*xml);
-    if (! root.hasType (rootType))
+    if (! root.hasType (rootType) && ! root.hasType (legacyRootType))
         return;
 
     irSection.setState (root.getChildWithName (IRSection::stateType));
@@ -99,5 +103,5 @@ void RackPluginProcessor::setStateInformation (const void* data, int sizeInBytes
 //==============================================================================
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new RackPluginProcessor();
+    return new ImpulseRackProcessor();
 }

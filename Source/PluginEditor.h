@@ -9,17 +9,17 @@
 //==============================================================================
 /**
     800 x 770 rack-style editor:
-      - header with "RACK PLUGIN" title,
+      - header with "IMPULSERACK" title,
       - IR panel: IR A | shared BLEND knob (A..B) + ALIGN toggle/status | IR B,
       - plugin-chain panel with five slots inside a Viewport.
 */
-class RackPluginEditor : public juce::AudioProcessorEditor,
+class ImpulseRackEditor : public juce::AudioProcessorEditor,
                          private juce::ChangeListener,
                          private VSTHostSection::Listener
 {
 public:
-    explicit RackPluginEditor (RackPluginProcessor&);
-    ~RackPluginEditor() override;
+    explicit ImpulseRackEditor (ImpulseRackProcessor&);
+    ~ImpulseRackEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -30,7 +30,7 @@ private:
     void libraryChanged() override        { updateLibraryStatus(); }
     void updateLibraryStatus();
 
-    RackPluginProcessor& rackProcessor;
+    ImpulseRackProcessor& rackProcessor;
 
     // Declared first so it outlives every child component.
     RackLookAndFeel rackLookAndFeel;
@@ -63,5 +63,5 @@ private:
     static constexpr int slotHeight = 64;
     static constexpr int slotGap    = 4;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (RackPluginEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ImpulseRackEditor)
 };

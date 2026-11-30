@@ -1,7 +1,7 @@
 #include "PluginEditor.h"
 #include "PluginLibraryMenu.h"
 
-RackPluginEditor::RackPluginEditor (RackPluginProcessor& p)
+ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
     : juce::AudioProcessorEditor (&p),
       rackProcessor (p),
       irSlotA (0, p.getIRSection()),
@@ -97,7 +97,7 @@ RackPluginEditor::RackPluginEditor (RackPluginProcessor& p)
     setSize (800, 770);
 }
 
-RackPluginEditor::~RackPluginEditor()
+ImpulseRackEditor::~ImpulseRackEditor()
 {
     rackProcessor.getIRSection().removeChangeListener (this);
     rackProcessor.getVSTHost().removeListener (this);
@@ -111,7 +111,7 @@ RackPluginEditor::~RackPluginEditor()
 }
 
 //==============================================================================
-void RackPluginEditor::updateLibraryStatus()
+void ImpulseRackEditor::updateLibraryStatus()
 {
     auto& host = rackProcessor.getVSTHost();
     const bool scanning = host.isScanning();
@@ -124,13 +124,13 @@ void RackPluginEditor::updateLibraryStatus()
 }
 
 //==============================================================================
-void RackPluginEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+void ImpulseRackEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     blendSlider.setValue (rackProcessor.getIRSection().getBlend(), juce::dontSendNotification);
     refreshAlign();
 }
 
-void RackPluginEditor::refreshAlign()
+void ImpulseRackEditor::refreshAlign()
 {
     auto& ir = rackProcessor.getIRSection();
     const bool on = ir.isAlignEnabled();
@@ -161,7 +161,7 @@ void RackPluginEditor::refreshAlign()
 }
 
 //==============================================================================
-void RackPluginEditor::paint (juce::Graphics& g)
+void ImpulseRackEditor::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds();
 
@@ -190,9 +190,17 @@ void RackPluginEditor::paint (juce::Graphics& g)
     auto titleFont = RackLookAndFeel::getMonoFont (30.0f, juce::Font::bold);
     titleFont.setExtraKerningFactor (0.25f);
     g.setFont (titleFont);
-    g.setColour (RackColours::accent);
-    g.drawText ("RACK PLUGIN", headerArea.reduced (28, 0).withTrimmedBottom (14),
-                juce::Justification::centredLeft, false);
+    {
+        // Two-tone "IMPULSERACK" wordmark: IMPULSE in accent, RACK in panel text colour.
+        const juce::String part1 ("IMPULSE"), part2 ("RACK");
+        auto titleArea = headerArea.reduced (28, 0).withTrimmedBottom (14);
+        const int w1 = juce::roundToInt (juce::GlyphArrangement::getStringWidth (titleFont, part1));
+
+        g.setColour (RackColours::accent);
+        g.drawText (part1, titleArea, juce::Justification::centredLeft, false);
+        g.setColour (RackColours::text);
+        g.drawText (part2, titleArea.withTrimmedLeft (w1), juce::Justification::centredLeft, false);
+    }
 
     auto subFont = RackLookAndFeel::getMonoFont (11.0f);
     subFont.setExtraKerningFactor (0.2f);
@@ -215,7 +223,7 @@ void RackPluginEditor::paint (juce::Graphics& g)
     juce::ignoreUnused (bounds);
 }
 
-void RackPluginEditor::resized()
+void ImpulseRackEditor::resized()
 {
     auto area = getLocalBounds().reduced (10);
 

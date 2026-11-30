@@ -7,7 +7,7 @@
 
 //==============================================================================
 /**
-    RackPluginProcessor — top-level AudioProcessor.
+    ImpulseRackProcessor — top-level AudioProcessor.
 
     Signal flow per block:
         input -> IRSection (IR A + IR B, equal-power blend) -> VSTHostSection (slot 1 -> ... -> slot 5) -> output
@@ -16,12 +16,12 @@
     latencies (the chain is serial, so latencies add). A low-rate timer re-checks
     it because hosted plugins may change their latency at runtime.
 */
-class RackPluginProcessor : public juce::AudioProcessor,
+class ImpulseRackProcessor : public juce::AudioProcessor,
                             private juce::Timer
 {
 public:
-    RackPluginProcessor();
-    ~RackPluginProcessor() override;
+    ImpulseRackProcessor();
+    ~ImpulseRackProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -32,7 +32,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "RackPlugin"; }
+    const juce::String getName() const override { return "ImpulseRack"; }
     bool acceptsMidi() const override  { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -57,5 +57,5 @@ private:
     IRSection irSection;
     VSTHostSection vstHost;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (RackPluginProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ImpulseRackProcessor)
 };

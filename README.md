@@ -1,4 +1,4 @@
-# RackPlugin — Dual IR Loader + 5-Slot VST Host
+# ImpulseRack — Dual IR Loader + 5-Slot VST Host
 
 A JUCE 8 audio plugin (VST3 / AU) that looks like a hardware rack unit:
 
@@ -20,7 +20,7 @@ A JUCE 8 audio plugin (VST3 / AU) that looks like a hardware rack unit:
 The VST3 SDK comes bundled with JUCE, so you don't need to download it separately.
 
 ### How CMake finds JUCE
-It checks these locations in order: `-DJUCE_DIR=/path/to/JUCE`, then `../JUCE`, then `~/JUCE`, then `find_package(JUCE)`. If none of them work, you can pass `-DRACKPLUGIN_FETCH_JUCE=ON` to download JUCE 8.0.15 automatically. If JUCE still isn't found, configuration stops and prints instructions.
+It checks these locations in order: `-DJUCE_DIR=/path/to/JUCE`, then `../JUCE`, then `~/JUCE`, then `find_package(JUCE)`. If none of them work, you can pass `-DIMPULSERACK_FETCH_JUCE=ON` to download JUCE 8.0.15 automatically. If JUCE still isn't found, configuration stops and prints instructions.
 
 ## Building
 
@@ -28,24 +28,24 @@ It checks these locations in order: `-DJUCE_DIR=/path/to/JUCE`, then `../JUCE`, 
 ```bash
 cmake -B build -G Xcode -DJUCE_DIR=~/JUCE
 cmake --build build --config Release
-# Output: build/RackPlugin_artefacts/Release/VST3/RackPlugin.vst3 and AU/RackPlugin.component
+# Output: build/ImpulseRack_artefacts/Release/VST3/ImpulseRack.vst3 and AU/ImpulseRack.component
 ```
 
 **Windows (Developer PowerShell)**
 ```powershell
 cmake -B build -G "Visual Studio 17 2022" -A x64 -DJUCE_DIR=C:/dev/JUCE
 cmake --build build --config Release
-# Output: build\RackPlugin_artefacts\Release\VST3\RackPlugin.vst3
+# Output: build\ImpulseRack_artefacts\Release\VST3\ImpulseRack.vst3
 ```
 
-To have the build copy the plugin into the system plugin folders automatically, add `-DRACKPLUGIN_COPY_AFTER_BUILD=ON`. Otherwise, copy the `.vst3` into `~/Library/Audio/Plug-Ins/VST3` (macOS) or `C:\Program Files\Common Files\VST3` (Windows) yourself.
+To have the build copy the plugin into the system plugin folders automatically, add `-DIMPULSERACK_COPY_AFTER_BUILD=ON`. Otherwise, copy the `.vst3` into `~/Library/Audio/Plug-Ins/VST3` (macOS) or `C:\Program Files\Common Files\VST3` (Windows) yourself.
 
 ## Using the plugin
 
-1. Put **RackPlugin** on a stereo track.
+1. Put **ImpulseRack** on a stereo track.
 2. **IR section**: click **LOAD IR** and choose a `.wav`, `.aif` or `.flac` file, then set each IR's GAIN and the shared **BLEND** (0 = only IR A, 1 = only IR B). Double-click a knob to reset it. **BYPASS** removes that IR: if only one IR is active it plays at full level and BLEND is ignored, and if neither is active the dry input passes through. The LED is lit when the slot is active and has an IR loaded.
 3. **Comb filtering when blending?** Two IRs recorded with different mics or mic positions arrive at slightly different times and/or with opposite polarity, so mixing them cancels some frequencies. Leave **ALIGN** on (the button under the BLEND knob): when both IRs are loaded, the plugin cross-correlates the first 30 ms after each IR's onset, finds the time offset (searched within ±10 ms) and delays the earlier IR by that many samples, so no IR content is lost. If the best match is negative it also inverts IR B. The status below the button shows the result, e.g. `ALIGNED: B +0.42 ms / POLARITY FLIPPED` (the delayed IR and the offset). Each IR's **Ø PHASE** button inverts its polarity manually, on top of ALIGN; its LED shows the effective polarity, including an automatic flip. Polarity changes ramp over 50 ms, so they don't click. Turn ALIGN off to use the raw files. ALIGN, PHASE and everything else are saved with the session.
-4. **Plugin chain**: the first time, click **SELECT VST3 FOLDER** at the top of the plugin-chain panel (or *Select VST3 folder...* in any slot's LOAD menu) and pick your VST3 folder (it opens at `~/Library/Audio/Plug-Ins/VST3` by default). Only that folder is scanned, and only when you ask: nothing is scanned when the plugin loads. The status bar shows the folder and a *SCANNING n/N: name* progress line. **PLUGIN LIBRARY** lets you add another folder, rescan, clear the folders, clear the plugin list, or (macOS) optionally scan Audio Units, which is system-wide. If the DAW crashes while a scan is running, the plugin that was being scanned is recorded and skipped from then on (shown as *N plugin(s) skipped*); *Clear plugin list and skipped plugins* resets this. Folders are saved in `ScanFolders.xml` and results in `KnownPlugins.xml`, both under `<user app data>/MyStudio/RackPlugin/`. After the scan, pick a plugin from the manufacturer sub-menus. **EDIT** opens the plugin's GUI, or a generic editor if it has none. **✕** removes the plugin.
+4. **Plugin chain**: the first time, click **SELECT VST3 FOLDER** at the top of the plugin-chain panel (or *Select VST3 folder...* in any slot's LOAD menu) and pick your VST3 folder (it opens at `~/Library/Audio/Plug-Ins/VST3` by default). Only that folder is scanned, and only when you ask: nothing is scanned when the plugin loads. The status bar shows the folder and a *SCANNING n/N: name* progress line. **PLUGIN LIBRARY** lets you add another folder, rescan, clear the folders, clear the plugin list, or (macOS) optionally scan Audio Units, which is system-wide. If the DAW crashes while a scan is running, the plugin that was being scanned is recorded and skipped from then on (shown as *N plugin(s) skipped*); *Clear plugin list and skipped plugins* resets this. Folders are saved in `ScanFolders.xml` and results in `KnownPlugins.xml`, both under `<user app data>/MyStudio/ImpulseRack/` (on first run, settings from older builds in `MyStudio/RackPlugin/` are copied over automatically). After the scan, pick a plugin from the manufacturer sub-menus. **EDIT** opens the plugin's GUI, or a generic editor if it has none. **✕** removes the plugin.
 5. Save your DAW project. On reload, the IRs and all hosted plugins come back with the same settings.
 
 ## Architecture
@@ -58,7 +58,7 @@ input ─► IRSection [IR A] + [IR B] (equal-power BLEND) ─► VSTHostSection
 |---|---|
 | `PluginProcessor` | Owns `IRSection` and `VSTHostSection`. Runs the IR section first, then feeds its output through the plugin chain. Saves and restores state. Reports latency to the host as IR latency plus the sum of the active plugins' latencies (the chain is serial, so order doesn't change the total), and re-checks it with a 2 Hz timer. |
 | `IRSection` | Two `dsp::Convolution` engines. IR files load on JUCE's internal background thread. Each IR is fully wet and scaled by its gain. With both active: `out = A·gain_A·cos(blend·π/2) + B·gain_B·sin(blend·π/2)` (equal-power crossfade). With only one active (the other bypassed or not loaded), that IR is output at full level and blend is ignored. With neither active, the dry input passes through. Gain, blend, bypass and polarity changes are smoothed. All IR (re)loading runs on one background job thread. With ALIGN on and both IRs loaded, that job reads both files, runs `IRAlign::findAlignment` (direct cross-correlation, onset + 30 ms window, ±10 ms lag) and loads both IRs as buffers with the earlier one zero-padded. Common leading silence is trimmed, so no latency is added; the reported latency is still the convolution engines' (0). `blend`, `align` and per-slot `phaseFlip` are saved in state; the per-slot `mix` property from older sessions is ignored. |
-| `VSTHostSection` | `AudioPluginFormatManager` (VST3, plus AU on macOS), `KnownPluginList`, and 5 `AudioPluginInstance` slots processed in series. The audio thread uses a try-lock, so swapping a plugin never blocks audio. New plugins are prepared and have their state restored before they're swapped in. Scanning uses `PluginDirectoryScanner` with a dead-man's-pedal file. It runs one plugin per timer tick on the message thread (many plugins crash if they're created on a background thread), covers only the user-chosen folders, and skips RackPlugin itself. |
+| `VSTHostSection` | `AudioPluginFormatManager` (VST3, plus AU on macOS), `KnownPluginList`, and 5 `AudioPluginInstance` slots processed in series. The audio thread uses a try-lock, so swapping a plugin never blocks audio. New plugins are prepared and have their state restored before they're swapped in. Scanning uses `PluginDirectoryScanner` with a dead-man's-pedal file. It runs one plugin per timer tick on the message thread (many plugins crash if they're created on a background thread), covers only the user-chosen folders, and skips ImpulseRack itself (and older builds named RackPlugin). |
 | `RackLookAndFeel` | Dark rack styling: brushed-metal knobs with an amber indicator, bevelled buttons, panels with corner screws, monospace fonts, and the `RackLed` component. |
 | `IRSlotComponent` / `PluginSlotComponent` | The per-slot UI. A plugin slot closes its editor window before the hosted plugin is unloaded or replaced. |
 | `IRAlign.h` | Header-only, JUCE-free onset detection and cross-correlation (lag + polarity). |
@@ -78,7 +78,7 @@ The CI workflow lives at `ci/build.yml` (see *Enabling CI* below). Once copied t
 | macOS 14 | VST3 + AU (universal arm64/x86_64, Xcode) | pluginval (strictness 5) on the VST3, `auval` on the AU |
 | Windows 2022 | VST3 (Visual Studio 2022, x64) | pluginval (strictness 5) on the VST3 |
 
-JUCE 8.0.15 is fetched automatically (`-DRACKPLUGIN_FETCH_JUCE=ON`). The built plugins are uploaded as workflow artefacts.
+JUCE 8.0.15 is fetched automatically (`-DIMPULSERACK_FETCH_JUCE=ON`). The built plugins are uploaded as workflow artefacts.
 
 ### Enabling CI
 
@@ -100,11 +100,13 @@ Manual steps:
 1. Download the zip from the **Releases** page (e.g. `ImpulseRack-macOS-v0.3.0.zip`) and double-click it to get the `dist` folder. (CI artefacts on the Actions page are wrapped in a second zip and need to be unzipped twice; if Archive Utility refuses a file, use `ditto -x -k file.zip ~/Desktop` in Terminal.)
 2. Copy the plugins into place:
    ```bash
-   cp -R dist/RackPlugin.vst3      ~/Library/Audio/Plug-Ins/VST3/
-   cp -R dist/RackPlugin.component ~/Library/Audio/Plug-Ins/Components/
+   cp -R dist/*.vst3      ~/Library/Audio/Plug-Ins/VST3/
+   cp -R dist/*.component ~/Library/Audio/Plug-Ins/Components/
    ```
 3. The plugins are ad-hoc signed, not notarized, so remove the download quarantine flag or macOS will block them:
    ```bash
-   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/RackPlugin.vst3 ~/Library/Audio/Plug-Ins/Components/RackPlugin.component
+   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/*.vst3 ~/Library/Audio/Plug-Ins/Components/*.component
    ```
-4. Restart your DAW and rescan (Logic: *Settings → Plug-in Manager → Reset & Rescan*). It appears as **MyStudio → RackPlugin**.
+4. Restart your DAW and rescan (Logic: *Settings → Plug-in Manager → Reset & Rescan*). It appears as **MyStudio → ImpulseRack**.
+
+> **Note on the name:** the plugin was renamed from *RackPlugin* to **ImpulseRack**. Test builds up to v0.3.0 still install as `RackPlugin.vst3` / `RackPlugin.component` and show up as *MyStudio → RackPlugin*. The plugin ID (`Myst` / `RKPL`) has not changed, so existing DAW sessions keep loading after the update. The installer removes old `RackPlugin` bundles from your user plug-in folders so you don't end up with duplicates. The legacy CMake options `-DRACKPLUGIN_FETCH_JUCE` / `-DRACKPLUGIN_COPY_AFTER_BUILD` still work as aliases.

@@ -30,7 +30,7 @@
       - The folders are persisted in ScanFolders.xml next to KnownPlugins.xml.
       - A dead-man's-pedal file records the plugin being scanned; if the host crashes
         during a scan, that plugin is blacklisted and skipped on the next scan.
-      - RackPlugin itself is never scanned. Audio Units (macOS) are only scanned on
+      - ImpulseRack itself (and older RackPlugin builds) is never scanned. Audio Units (macOS) are only scanned on
         explicit request (scanAudioUnits()), as AU discovery is system-wide.
 */
 class VSTHostSection : private juce::Timer
