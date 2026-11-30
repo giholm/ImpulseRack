@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configure
-        run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DRACKPLUGIN_FETCH_JUCE=ON -DRACKPLUGIN_COPY_AFTER_BUILD=OFF
+        run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DIMPULSERACK_FETCH_JUCE=ON -DIMPULSERACK_COPY_AFTER_BUILD=OFF
 
       - name: Build
         run: cmake --build build --config Release --parallel -- -quiet
@@ -23,32 +23,32 @@ jobs:
       - name: Collect and ad-hoc sign plugins
         run: |
           mkdir -p dist
-          cp -R "$(find build -type d -name RackPlugin.vst3 -path '*Release*' | head -n 1)" dist/
-          cp -R "$(find build -type d -name RackPlugin.component -path '*Release*' | head -n 1)" dist/
-          codesign --force --deep --sign - dist/RackPlugin.vst3
-          codesign --force --deep --sign - dist/RackPlugin.component
-          codesign --verify --verbose dist/RackPlugin.vst3 dist/RackPlugin.component
-          lipo -info dist/RackPlugin.vst3/Contents/MacOS/RackPlugin
+          cp -R "$(find build -type d -name ImpulseRack.vst3 -path '*Release*' | head -n 1)" dist/
+          cp -R "$(find build -type d -name ImpulseRack.component -path '*Release*' | head -n 1)" dist/
+          codesign --force --deep --sign - dist/ImpulseRack.vst3
+          codesign --force --deep --sign - dist/ImpulseRack.component
+          codesign --verify --verbose dist/ImpulseRack.vst3 dist/ImpulseRack.component
+          lipo -info dist/ImpulseRack.vst3/Contents/MacOS/ImpulseRack
 
       - name: Validate VST3 (pluginval)
         run: |
           curl -sL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
           unzip -q pluginval.zip
-          pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --skip-gui-tests --validate-in-process --validate dist/RackPlugin.vst3
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --skip-gui-tests --validate-in-process --validate dist/ImpulseRack.vst3
 
       - name: Validate AU (auval)
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
-          cp -R dist/RackPlugin.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R dist/ImpulseRack.component ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
           sleep 2
           auval -strict -v aufx RKPL Myst
 
       - name: Package
-        run: ditto -c -k --keepParent dist RackPlugin-macOS.zip
+        run: ditto -c -k --keepParent dist ImpulseRack-macOS.zip
 
       - name: Upload artefact
         uses: actions/upload-artifact@v4
         with:
-          name: RackPlugin-macOS
-          path: RackPlugin-macOS.zip
+          name: ImpulseRack-macOS
+          path: ImpulseRack-macOS.zip
