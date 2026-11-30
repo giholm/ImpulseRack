@@ -1,6 +1,6 @@
 # RackPlugin — Dual IR Loader + 5-Slot VST Host
 
-A JUCE 7 audio plugin (VST3 / AU) that looks like a hardware rack unit:
+A JUCE 8 audio plugin (VST3 / AU) that looks like a hardware rack unit:
 
 * **Dual IR loader (first in the chain)**: IR A and IR B each have LOAD IR, GAIN (-24...+12 dB), BYPASS and an LED. Both IRs are 100 % wet (`juce::dsp::Convolution`). A shared **BLEND** knob crossfades between them (A ... B, default 50/50).
 * **5-slot plugin host**: each slot has LOAD (a menu of scanned plugins, plus a rescan option), BYPASS with an LED, EDIT (opens the plugin's editor in a floating window) and ✕ (remove).
@@ -10,7 +10,7 @@ A JUCE 7 audio plugin (VST3 / AU) that looks like a hardware rack unit:
 
 | | |
 |---|---|
-| JUCE | 7.x (tested target: 7.0.12) — `git clone --branch 7.0.12 https://github.com/juce-framework/JUCE.git` |
+| JUCE | 8.x (tested target: 8.0.15) — `git clone --branch 8.0.15 https://github.com/juce-framework/JUCE.git` |
 | CMake | 3.22 or newer |
 | macOS | Xcode 13+ (AU + VST3) |
 | Windows | Visual Studio 2019/2022 with "Desktop development with C++" (VST3) |
@@ -19,7 +19,7 @@ A JUCE 7 audio plugin (VST3 / AU) that looks like a hardware rack unit:
 The VST3 SDK comes bundled with JUCE, so you don't need to download it separately.
 
 ### How CMake finds JUCE
-It checks these locations in order: `-DJUCE_DIR=/path/to/JUCE`, then `../JUCE`, then `~/JUCE`, then `find_package(JUCE)`. If none of them work, you can pass `-DRACKPLUGIN_FETCH_JUCE=ON` to download JUCE 7.0.12 automatically. If JUCE still isn't found, configuration stops and prints instructions.
+It checks these locations in order: `-DJUCE_DIR=/path/to/JUCE`, then `../JUCE`, then `~/JUCE`, then `find_package(JUCE)`. If none of them work, you can pass `-DRACKPLUGIN_FETCH_JUCE=ON` to download JUCE 8.0.15 automatically. If JUCE still isn't found, configuration stops and prints instructions.
 
 ## Building
 
@@ -75,7 +75,7 @@ The CI workflow lives at `ci/build.yml` (see *Enabling CI* below). Once copied t
 | macOS 14 | VST3 + AU (universal arm64/x86_64, Xcode) | pluginval (strictness 5) on the VST3, `auval` on the AU |
 | Windows 2022 | VST3 (Visual Studio 2022, x64) | pluginval (strictness 5) on the VST3 |
 
-JUCE 7.0.12 is fetched automatically (`-DRACKPLUGIN_FETCH_JUCE=ON`). The built plugins are uploaded as workflow artefacts.
+JUCE 8.0.15 is fetched automatically (`-DRACKPLUGIN_FETCH_JUCE=ON`). The built plugins are uploaded as workflow artefacts.
 
 ### Enabling CI
 

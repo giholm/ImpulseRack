@@ -8,7 +8,7 @@
 #    3. ~/JUCE  (or %USERPROFILE%\JUCE on Windows)
 #    4. find_package(JUCE CONFIG)        (an *installed* JUCE; JUCE_DIR may point
 #                                         at the folder containing JUCEConfig.cmake)
-#    5. -DRACKPLUGIN_FETCH_JUCE=ON       (download JUCE 7.0.12 via FetchContent)
+#    5. -DRACKPLUGIN_FETCH_JUCE=ON       (download JUCE 8.0.15 via FetchContent)
 #  If none of these succeed, configuration stops with a helpful message.
 # ==============================================================================
 cmake_minimum_required(VERSION 3.22)
@@ -21,7 +21,7 @@ project(RackPlugin VERSION 1.0.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-option(RACKPLUGIN_FETCH_JUCE "Download JUCE 7.0.12 with FetchContent if no local JUCE is found" OFF)
+option(RACKPLUGIN_FETCH_JUCE "Download JUCE 8.0.15 with FetchContent if no local JUCE is found" OFF)
 option(RACKPLUGIN_COPY_AFTER_BUILD "Copy the built plugin into the system plugin folders" OFF)
 
 set(JUCE_DIR "" CACHE PATH "Path to a JUCE source checkout (or to an installed JUCE's CMake config folder)")
@@ -57,10 +57,10 @@ endif()
 
 if(NOT RACKPLUGIN_JUCE_FOUND AND RACKPLUGIN_FETCH_JUCE)
     include(FetchContent)
-    message(STATUS "RackPlugin: fetching JUCE 7.0.12 from GitHub (this can take a while)...")
+    message(STATUS "RackPlugin: fetching JUCE 8.0.15 from GitHub (this can take a while)...")
     FetchContent_Declare(JUCE
         GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-        GIT_TAG        7.0.12
+        GIT_TAG        8.0.15
         GIT_SHALLOW    TRUE)
     FetchContent_MakeAvailable(JUCE)
     set(RACKPLUGIN_JUCE_FOUND TRUE)
@@ -70,7 +70,7 @@ if(NOT RACKPLUGIN_JUCE_FOUND)
     message(FATAL_ERROR
         "\nRackPlugin: JUCE was not found.\n"
         "Do ONE of the following and re-run CMake:\n"
-        "  * Clone JUCE 7:  git clone --branch 7.0.12 https://github.com/juce-framework/JUCE.git\n"
+        "  * Clone JUCE 8:  git clone --branch 8.0.15 https://github.com/juce-framework/JUCE.git\n"
         "    and pass its location:   cmake -B build -DJUCE_DIR=/path/to/JUCE\n"
         "  * Place the JUCE checkout next to this project (../JUCE) or in your home folder (~/JUCE)\n"
         "  * Let CMake download it:   cmake -B build -DRACKPLUGIN_FETCH_JUCE=ON\n")
