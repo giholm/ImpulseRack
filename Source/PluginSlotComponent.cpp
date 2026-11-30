@@ -117,8 +117,9 @@ void PluginSlotComponent::refresh()
 //==============================================================================
 void PluginSlotComponent::showLoadMenu()
 {
-    constexpr int rescanId   = 1;
-    constexpr int pluginBase = 100;
+    // static so the async lambda below can use them without capturing (MSVC C3493).
+    static constexpr int rescanId   = 1;
+    static constexpr int pluginBase = 100;
 
     const auto types = vstHost.getKnownPlugins().getTypes();
 
