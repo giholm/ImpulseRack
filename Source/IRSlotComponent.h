@@ -6,8 +6,8 @@
 
 //==============================================================================
 /**
-    UI for one IR slot (A or B): load button, file name, gain (volume) knob,
-    bypass toggle with LED. All controls write straight into IRSection's atomic
+    UI for one IR slot (A or B): load button, PHASE (polarity invert) toggle with
+    LED, file name, gain (volume) knob, bypass toggle with LED. All controls write straight into IRSection's atomic
     parameters; the component listens to IRSection change messages so it
     refreshes after state restore.
 */
@@ -31,7 +31,8 @@ private:
     juce::GroupComponent group;
     juce::TextButton loadButton   { "LOAD IR" };
     juce::TextButton bypassButton { "BYPASS" };
-    RackLed led;
+    juce::TextButton phaseButton  { juce::String::fromUTF8 ("\xc3\x98 PHASE") };
+    RackLed led, phaseLed;
     juce::Label fileLabel;
     juce::Slider gainSlider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
     juce::Label gainLabel;

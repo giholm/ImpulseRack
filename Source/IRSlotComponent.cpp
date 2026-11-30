@@ -20,6 +20,18 @@ IRSlotComponent::IRSlotComponent (int slotIndex, IRSection& section)
     addAndMakeVisible (bypassButton);
     addAndMakeVisible (led);
 
+    // PHASE toggle (manual polarity invert). The LED shows the effective polarity:
+    // it is also lit when ALIGN has auto-flipped this IR.
+    phaseButton.setClickingTogglesState (true);
+    phaseButton.setTooltip ("Invert the polarity of this IR");
+    phaseButton.onClick = [this]
+    {
+        irSection.setPhaseFlipped (slot, phaseButton.getToggleState());
+        refreshFromSection();
+    };
+    addAndMakeVisible (phaseButton);
+    addAndMakeVisible (phaseLed);
+
     fileLabel.setJustificationType (juce::Justification::centredLeft);
     fileLabel.setColour (juce::Label::backgroundColourId, juce::Colour (0xff111111));
     fileLabel.setColour (juce::Label::outlineColourId, RackColours::border);
@@ -60,6 +72,12 @@ void IRSlotComponent::refreshFromSection()
     bypassButton.setToggleState (bypassed, juce::dontSendNotification);
     led.setOn (! bypassed && irSection.hasIR (slot));
 
+    phaseButton.setToggleState (irSection.isPhaseFlipped (slot), juce::dontSendNotification);
+    phaseLed.setOn (irSection.isEffectivelyFlipped (slot));
+    phaseButton.setTooltip (irSection.isAutoFlipped (slot)
+                                ? "Invert the polarity of this IR (ALIGN has already flipped it; this flips it back)"
+                                : "Invert the polarity of this IR");
+
     const auto file = irSection.getIRFile (slot);
     fileLabel.setText (irSection.hasIR (slot) ? file.getFileName() : juce::String ("-- NO IR LOADED --"),
                        juce::dontSendNotification);
@@ -99,8 +117,12 @@ void IRSlotComponent::resized()
     area.removeFromTop (RackLookAndFeel::panelTitleHeight + 2);
 
     auto topRow = area.removeFromTop (26);
-    loadButton.setBounds (topRow.removeFromLeft (90));
-    bypassButton.setBounds (topRow.removeFromRight (80));
+    loadButton.setBounds (topRow.removeFromLeft (80));
+    topRow.removeFromLeft (6);
+    phaseButton.setBounds (topRow.removeFromLeft (72));
+    topRow.removeFromLeft (4);
+    phaseLed.setBounds (topRow.removeFromLeft (14).withSizeKeepingCentre (14, 14));
+    bypassButton.setBounds (topRow.removeFromRight (72));
     topRow.removeFromRight (6);
     led.setBounds (topRow.removeFromRight (14).withSizeKeepingCentre (14, 14));
 

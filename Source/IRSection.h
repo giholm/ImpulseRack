@@ -4,6 +4,7 @@
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_events/juce_events.h>
 #include <juce_dsp/juce_dsp.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <atomic>
 #include <array>
 
@@ -31,6 +32,17 @@
         lock-free on the audio thread.
       - process() must only be called from the audio thread.
 
+    Phase / alignment:
+      - Each slot has a manual PHASE (polarity invert) switch, applied as a short
+        gain ramp from +1 to -1 so it never clicks.
+      - ALIGN (on by default): when both IRs are loaded, a background job reads both
+        files, cross-correlates their first 30 ms after the onset (lag search +/-10 ms,
+        see IRAlign.h), delays the earlier IR with leading zeros and, if the peak
+        correlation is negative, auto-inverts IR B. Manual PHASE is applied on top
+        (effective B polarity = manual XOR auto).
+      - All IR (re)loading runs on one background job thread, so jobs are serialised
+        and the newest request always wins.
+
     Change notifications (e.g. after setState) are broadcast with
     juce::ChangeBroadcaster so the UI can refresh itself.
 */
@@ -42,7 +54,7 @@ public:
     static constexpr float maxGainDb =  12.0f;
 
     IRSection();
-    ~IRSection() override = default;
+    ~IRSection() override;
 
     //==========================================================================
     /** Prepares both convolution engines and the internal scratch buffers. */
@@ -72,6 +84,21 @@ public:
     void  setBypassed (int slot, bool shouldBypass);
     bool  isBypassed (int slot) const;
 
+    /** Manual polarity invert per slot (the PHASE button). */
+    void  setPhaseFlipped (int slot, bool shouldFlip);
+    bool  isPhaseFlipped (int slot) const;
+
+    /** True if the slot's output is actually inverted (manual XOR ALIGN's auto-flip). */
+    bool  isEffectivelyFlipped (int slot) const;
+    bool  isAutoFlipped (int slot) const;
+
+    /** ALIGN: time/polarity-align the two IRs when both are loaded. */
+    void  setAlignEnabled (bool shouldAlign);
+    bool  isAlignEnabled() const;
+
+    /** Short status line for the UI, e.g. "ALIGNED: B +0.42 ms, POLARITY FLIPPED". */
+    juce::String getAlignStatus() const;
+
     bool       hasIR (int slot) const;
     juce::File getIRFile (int slot) const;
 
@@ -95,6 +122,13 @@ private:
     const std::atomic<float>& gain   (int slot) const noexcept { return slot == 0 ? gainA : gainB; }
     const std::atomic<bool>&  bypass (int slot) const noexcept { return slot == 0 ? bypassA : bypassB; }
 
+    float targetPolarity (int slot) const noexcept { return isEffectivelyFlipped (slot) ? -1.0f : 1.0f; }
+
+    bool storeIR (int slot, const juce::File& file);   // sets file + loaded flag, no rebuild
+    void requestRebuild (int changedSlotMask);         // queues an IR (re)load job (bit n = slot n changed)
+    void runRebuildJob (int jobGeneration);
+    void setAlignStatus (const juce::String& text);
+
     //==========================================================================
     // The two convolution engines (IR A / IR B)
     juce::dsp::Convolution irA, irB;
@@ -104,10 +138,13 @@ private:
     std::atomic<float> blend { 0.5f };                     // 0 = A .. 1 = B
     std::atomic<bool>  bypassA { false }, bypassB { false };
     std::array<std::atomic<bool>, numSlots> loaded;        // has an IR been loaded?
+    std::array<std::atomic<bool>, numSlots> phaseFlip;     // manual PHASE switches
+    std::array<std::atomic<bool>, numSlots> autoFlip;      // set by ALIGN (only B is ever auto-flipped)
+    std::atomic<bool>  alignEnabled { true };
 
     // Per-slot smoothers (audio thread only)
     // levelSmoothers fade a slot in/out when it becomes (in)active (bypass / IR loaded).
-    std::array<juce::SmoothedValue<float>, numSlots> gainSmoothers, levelSmoothers;
+    std::array<juce::SmoothedValue<float>, numSlots> gainSmoothers, levelSmoothers, polaritySmoothers;
     juce::SmoothedValue<float> blendSmoother;
 
     // Scratch buffers allocated in prepare()
@@ -120,6 +157,19 @@ private:
 
     double currentSampleRate = 44100.0;
     int    preparedChannels  = 2;
+
+    // Alignment status text (guarded by statusLock)
+    juce::CriticalSection statusLock;
+    juce::String alignStatus { "ALIGN: LOAD BOTH IRS" };
+
+    // Background (re)load jobs. Only touched on the job thread:
+    std::array<bool, numSlots> convHoldsAligned { { false, false } };
+    std::atomic<int> generation { 0 };
+    std::atomic<int> pendingMask { 0 };   // slots that need a fresh load
+    bool suppressRebuild = false;   // message thread, during setState
+
+    // Declared last so it is destroyed first (its jobs use the members above).
+    juce::ThreadPool jobPool { juce::ThreadPoolOptions{}.withThreadName ("IR align").withNumberOfThreads (1) };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (IRSection)
 };

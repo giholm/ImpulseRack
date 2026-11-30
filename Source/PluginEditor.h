@@ -8,9 +8,9 @@
 
 //==============================================================================
 /**
-    800 x 700 rack-style editor:
+    800 x 770 rack-style editor:
       - header with "RACK PLUGIN" title,
-      - IR panel: IR A | shared BLEND knob (A..B) | IR B,
+      - IR panel: IR A | shared BLEND knob (A..B) + ALIGN toggle/status | IR B,
       - plugin-chain panel with five slots inside a Viewport.
 */
 class RackPluginEditor : public juce::AudioProcessorEditor,
@@ -41,6 +41,12 @@ private:
     // Shared A/B blend control in the middle of the IR panel
     juce::Slider blendSlider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
     juce::Label blendLabel, blendALabel, blendBLabel;
+
+    // ALIGN toggle (auto time/polarity alignment of IR B to IR A) + two-line status
+    juce::TextButton alignButton { "ALIGN" };
+    RackLed alignLed;
+    juce::Label alignStatus1, alignStatus2;
+    void refreshAlign();
 
     // Plugin library toolbar at the top of the plugin-chain panel
     juce::TextButton libraryButton { "PLUGIN LIBRARY" };

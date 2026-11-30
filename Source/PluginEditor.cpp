@@ -64,7 +64,24 @@ RackPluginEditor::RackPluginEditor (RackPluginProcessor& p)
         addAndMakeVisible (*l);
     }
 
+    alignButton.setClickingTogglesState (true);
+    alignButton.onClick = [this]
+    {
+        rackProcessor.getIRSection().setAlignEnabled (alignButton.getToggleState());
+        refreshAlign();
+    };
+    addAndMakeVisible (alignButton);
+    addAndMakeVisible (alignLed);
+
+    for (auto* l : { &alignStatus1, &alignStatus2 })
+    {
+        l->setJustificationType (juce::Justification::centred);
+        l->setMinimumHorizontalScale (0.6f);
+        addAndMakeVisible (*l);
+    }
+
     ir.addChangeListener (this);
+    refreshAlign();
 
     for (int i = 0; i < VSTHostSection::numSlots; ++i)
     {
@@ -77,7 +94,7 @@ RackPluginEditor::RackPluginEditor (RackPluginProcessor& p)
     addAndMakeVisible (slotViewport);
 
     updateLibraryStatus();
-    setSize (800, 740);
+    setSize (800, 770);
 }
 
 RackPluginEditor::~RackPluginEditor()
@@ -110,6 +127,37 @@ void RackPluginEditor::updateLibraryStatus()
 void RackPluginEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     blendSlider.setValue (rackProcessor.getIRSection().getBlend(), juce::dontSendNotification);
+    refreshAlign();
+}
+
+void RackPluginEditor::refreshAlign()
+{
+    auto& ir = rackProcessor.getIRSection();
+    const bool on = ir.isAlignEnabled();
+    alignButton.setToggleState (on, juce::dontSendNotification);
+    alignLed.setOn (on);
+
+    // Split e.g. "ALIGNED: B +0.42 ms, POLARITY FLIPPED" over two short lines.
+    const auto status = ir.getAlignStatus();
+    juce::String line1 = status, line2;
+    if (status.contains (", "))
+    {
+        line1 = status.upToFirstOccurrenceOf (", ", false, false);
+        line2 = status.fromFirstOccurrenceOf (", ", false, false);
+    }
+    else if (status.length() > 20 && status.contains (": "))
+    {
+        line1 = status.upToFirstOccurrenceOf (": ", true, false);
+        line2 = status.fromFirstOccurrenceOf (": ", false, false);
+    }
+
+    const auto colour = status.startsWith ("ALIGNED") ? RackColours::ledOn : RackColours::text.withAlpha (0.7f);
+    for (auto* l : { &alignStatus1, &alignStatus2 })
+        l->setColour (juce::Label::textColourId, colour);
+
+    alignStatus1.setText (line1.trim(), juce::dontSendNotification);
+    alignStatus2.setText (line2.trim(), juce::dontSendNotification);
+    alignStatus1.setTooltip (status);
 }
 
 //==============================================================================
@@ -175,7 +223,7 @@ void RackPluginEditor::resized()
     area.removeFromTop (8);
 
     // IR panel with two slots side-by-side
-    auto irArea = area.removeFromTop (232);
+    auto irArea = area.removeFromTop (262);
     irPanel.setBounds (irArea);
     auto irInner = irArea.reduced (14, 10);
     irInner.removeFromTop (RackLookAndFeel::panelTitleHeight);
@@ -188,6 +236,17 @@ void RackPluginEditor::resized()
     // Centre column: "BLEND" title, knob, and A / B end labels under the knob's ends
     auto blendArea = irInner.reduced (0, 6);
     blendLabel.setBounds (blendArea.removeFromTop (18));
+
+    // Bottom of the column: ALIGN [LED] toggle, then the two status lines
+    alignStatus2.setBounds (blendArea.removeFromBottom (14));
+    alignStatus1.setBounds (blendArea.removeFromBottom (14));
+    blendArea.removeFromBottom (2);
+    auto alignRow = blendArea.removeFromBottom (22).withSizeKeepingCentre (14 + 6 + 72, 22);
+    alignLed.setBounds (alignRow.removeFromLeft (14).withSizeKeepingCentre (14, 14));
+    alignRow.removeFromLeft (6);
+    alignButton.setBounds (alignRow);
+    blendArea.removeFromBottom (6);
+
     auto ends = blendArea.removeFromBottom (16);
     blendALabel.setBounds (ends.removeFromLeft (24));
     blendBLabel.setBounds (ends.removeFromRight (24));
