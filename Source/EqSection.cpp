@@ -60,7 +60,15 @@ namespace
 //==============================================================================
 juce::String EqSection::IDs::freq   (int b) { return "eq_" + juce::String (bandPrefix[b]) + "_freq"; }
 juce::String EqSection::IDs::gain   (int b) { return "eq_" + juce::String (bandPrefix[b]) + "_gain"; }
-juce::String EqSection::IDs::bypass (int b) { return "eq_" + juce::String (bandPrefix[b]) + "_bypass"; }
+bool EqSection::IDs::isRetired (const juce::String& id)
+{
+    if (id == "eq_analog")
+        return true;
+    for (auto* prefix : bandPrefix)
+        if (id == "eq_" + juce::String (prefix) + "_bypass")
+            return true;
+    return false;
+}
 
 const char* EqSection::bandName (int band)
 {
@@ -94,7 +102,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout EqSection::createParameterLa
         layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::gain (b), 1 }, name + " Gain",
                                                            NormalisableRange<float> (-Tables::kMaxGainDb, Tables::kMaxGainDb, 0.1f),
                                                            0.0f, dB));
-        layout.add (std::make_unique<AudioParameterBool> (ParameterID { IDs::bypass (b), 1 }, name + " Bypass", false));
     }
 
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { IDs::lfShelf, 1 }, "EQ LF Shelf", true));
@@ -108,7 +115,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout EqSection::createParameterLa
 
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::trim, 1 }, "EQ Output Trim",
                                                        NormalisableRange<float> (Tables::kMinTrimDb, Tables::kMaxTrimDb, 0.1f), 0.0f, dB));
-    layout.add (std::make_unique<AudioParameterBool> (ParameterID { IDs::analog, 1 }, "EQ Analog", false));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::drive, 1 }, "EQ Drive",
                                                        NormalisableRange<float> (0.0f, Tables::kMaxDriveDb, 0.1f), 6.0f, dB));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { IDs::bypassAll, 1 }, "EQ Bypass", false));
@@ -121,6 +127,15 @@ void EqSection::resetToDefaults (juce::AudioProcessorValueTreeState& apvts)
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (rp->getParameterID().startsWith ("eq_"))
                 rp->setValueNotifyingHost (rp->getDefaultValue());
+}
+
+juce::ValueTree EqSection::withoutRetiredParameters (const juce::ValueTree& state)
+{
+    auto copy = state.createCopy();
+    for (int i = copy.getNumChildren(); --i >= 0;)
+        if (IDs::isRetired (copy.getChild (i).getProperty ("id").toString()))
+            copy.removeChild (i, nullptr);
+    return copy;
 }
 
 //==============================================================================
@@ -137,7 +152,6 @@ void EqSection::attach (juce::AudioProcessorValueTreeState& apvts)
     {
         pFreq[b]   = get (IDs::freq (b));
         pGain[b]   = get (IDs::gain (b));
-        pBypass[b] = get (IDs::bypass (b));
     }
     pLfShelf   = get (IDs::lfShelf);
     pHfShelf   = get (IDs::hfShelf);
@@ -146,7 +160,6 @@ void EqSection::attach (juce::AudioProcessorValueTreeState& apvts)
     pHpf       = get (IDs::hpf);
     pLpf       = get (IDs::lpf);
     pTrim      = get (IDs::trim);
-    pAnalog    = get (IDs::analog);
     pDrive     = get (IDs::drive);
     pBypassAll = get (IDs::bypassAll);
 }
@@ -163,7 +176,7 @@ void EqSection::pushParameters() noexcept
     {
         eq.setBandFrequencyIndex (bands[b], idx (pFreq[b]));   // choice index == table index
         eq.setBandGainDb (bands[b], pGain[b]->load (std::memory_order_relaxed));
-        eq.setBandBypassed (bands[b], on (pBypass[b]));
+        eq.setBandBypassed (bands[b], false);   // bands are always in
     }
     eq.setBandShelf (Band::LF, on (pLfShelf));
     eq.setBandShelf (Band::HF, on (pHfShelf));
@@ -179,7 +192,7 @@ void EqSection::pushParameters() noexcept
     if (lpf > 0) eq.setLowPassIndex (lpf - 1);
 
     eq.setOutputTrimDb (pTrim->load (std::memory_order_relaxed));
-    eq.setSaturationEnabled (on (pAnalog));
+    eq.setSaturationEnabled (true);         // analog stage is always on
     eq.setSaturationDriveDb (pDrive->load (std::memory_order_relaxed));
     eq.setBypassed (on (pBypassAll));
 }

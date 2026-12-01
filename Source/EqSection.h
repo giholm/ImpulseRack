@@ -37,7 +37,7 @@
 //==============================================================================
 /**
     1081-style 4-band console EQ module (LF / LMF / HMF / HF + 18 dB/oct HPF/LPF,
-    output trim, optional "analog" saturation, EQ bypass), wrapping consoleeq::ConsoleEq4.
+    output trim, always-on "analog" saturation with DRIVE, EQ bypass), wrapping consoleeq::ConsoleEq4.
 
     - Parameters live in the processor's AudioProcessorValueTreeState (host-automatable);
       raw parameter pointers are cached once and pushed into the DSP each block as lock-free
@@ -55,13 +55,16 @@ public:
     {
         static juce::String freq   (int band);   // eq_lf_freq ...
         static juce::String gain   (int band);   // eq_lf_gain ...
-        static juce::String bypass (int band);   // eq_lf_bypass ...
         static inline const juce::String lfShelf { "eq_lf_shelf" }, hfShelf { "eq_hf_shelf" };
         static inline const juce::String lmfHiQ  { "eq_lmf_hiq" },  hmfHiQ  { "eq_hmf_hiq" };
         static inline const juce::String hpf     { "eq_hpf" },      lpf     { "eq_lpf" };   // index 0 = Off
         static inline const juce::String trim    { "eq_trim" };
-        static inline const juce::String analog  { "eq_analog" },   drive   { "eq_drive" };
+        static inline const juce::String drive   { "eq_drive" };
         static inline const juce::String bypassAll { "eq_bypass" };
+
+        /** Retired IDs (per-band IN/OUT, ANALOG switch): no longer parameters, but they may
+            still appear in older saved states, where they are stripped and ignored. */
+        static bool isRetired (const juce::String& id);
     };
 
     static constexpr int numBands = 4;
@@ -82,6 +85,9 @@ public:
     /** Reset every EQ parameter to its default (used when loading pre-EQ sessions). */
     static void resetToDefaults (juce::AudioProcessorValueTreeState& apvts);
 
+    /** Copy of a saved EQ state with retired parameters removed (bands always in, analog always on). */
+    static juce::ValueTree withoutRetiredParameters (const juce::ValueTree& state);
+
 private:
     void pushParameters() noexcept;
 
@@ -90,7 +96,6 @@ private:
 
     std::atomic<float>* pFreq[numBands] {};
     std::atomic<float>* pGain[numBands] {};
-    std::atomic<float>* pBypass[numBands] {};
     std::atomic<float>* pLfShelf = nullptr;
     std::atomic<float>* pHfShelf = nullptr;
     std::atomic<float>* pLmfHiQ  = nullptr;
@@ -98,7 +103,6 @@ private:
     std::atomic<float>* pHpf     = nullptr;
     std::atomic<float>* pLpf     = nullptr;
     std::atomic<float>* pTrim    = nullptr;
-    std::atomic<float>* pAnalog  = nullptr;
     std::atomic<float>* pDrive   = nullptr;
     std::atomic<float>* pBypassAll = nullptr;
 };

@@ -27,8 +27,8 @@ public:
 //==============================================================================
 /**
     EQ module panel (Lite build): faceplate with HPF/LPF selectors, four band columns
-    (stepped frequency selector, gain knob, shape + IN/OUT toggles) and an output section
-    (TRIM, DRIVE, ANALOG, EQ IN/OUT). All controls are bound to the processor's APVTS.
+    (stepped frequency selector, gain knob, shape toggle) and an output section
+    (TRIM, DRIVE for the always-on analog stage, EQ IN/OUT). All controls are bound to the processor's APVTS.
 */
 class EqPanel : public juce::Component,
                 private juce::AudioProcessorValueTreeState::Listener,
@@ -72,8 +72,8 @@ private:
 
     juce::Slider freq[EqSection::numBands], gain[EqSection::numBands];
     juce::Slider hpf, lpf, trim, drive;
-    Toggle bandOut[EqSection::numBands], bandShape[EqSection::numBands];
-    Toggle analog, eqOut;
+    Toggle bandShape[EqSection::numBands];
+    Toggle eqOut;
 
     std::vector<std::unique_ptr<SliderAttachment>> sliderAttachments;
 
@@ -82,9 +82,9 @@ private:
     // Faceplate geometry (computed in resized())
     juce::Rectangle<float> plate, header;
     juce::Rectangle<float> bandCaption[EqSection::numBands], hpfCaption, lpfCaption,
-                           trimCaption, driveCaption, eqCaption, analogCaption;
+                           trimCaption, driveCaption, eqCaption;
     std::vector<float> dividers;
-    juce::Point<float> eqLamp, analogLamp;
+    juce::Point<float> eqLamp;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EqPanel)
 };

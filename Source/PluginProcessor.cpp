@@ -135,7 +135,7 @@ void ImpulseRackProcessor::setStateInformation (const void* data, int sizeInByte
     // Sessions saved before the EQ existed have no EQ child -> EQ at defaults (flat).
     const auto eqState = root.getChildWithName (EqSection::stateType);
     if (eqState.isValid())
-        apvts.replaceState (eqState);
+        apvts.replaceState (EqSection::withoutRetiredParameters (eqState));   // old band IN/OUT + ANALOG are ignored
     else
         EqSection::resetToDefaults (apvts);
    #else

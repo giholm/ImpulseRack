@@ -126,15 +126,16 @@ The Lite version has a 4-band console EQ panel directly below the IR loader. The
 | Section | Controls |
 |---|---|
 | HPF / LPF | 18 dB/oct stepped selectors: HPF OFF/27/47/82/150/270 Hz, LPF OFF/3.9k/5.6k/8.2k/12k/18k |
-| LF | Stepped freq 33/56/100/180/330 Hz, gain ±18 dB, SHELF/BELL, IN/OUT |
-| LMF | Stepped freq 220–1200 Hz (10 steps), gain ±18 dB, HI-Q, IN/OUT |
-| HMF | Stepped freq 1.5–8.2 kHz (10 steps), gain ±18 dB, HI-Q, IN/OUT |
-| HF | Stepped freq 3.3/4.7/6.8/10/15 kHz, gain ±18 dB, SHELF/BELL, IN/OUT |
-| Output | TRIM ±24 dB, ANALOG saturation ON/OFF + DRIVE 0–24 dB, EQ IN/OUT (red lamp = EQ in) |
+| LF | Stepped freq 33/56/100/180/330 Hz, gain ±18 dB, SHELF/BELL |
+| LMF | Stepped freq 220–1200 Hz (10 steps), gain ±18 dB, HI-Q |
+| HMF | Stepped freq 1.5–8.2 kHz (10 steps), gain ±18 dB, HI-Q |
+| HF | Stepped freq 3.3/4.7/6.8/10/15 kHz, gain ±18 dB, SHELF/BELL |
+| Output | TRIM ±24 dB, DRIVE 0–24 dB for the always-on analog saturation stage, master EQ IN/OUT (red lamp = EQ in) |
 
+* All four bands are always active, and the analog stage is always on (set its amount with DRIVE). The analog stage's anti-aliasing slightly softens the top end: about −0.2 dB at 3 kHz, −1.25 dB at 8 kHz and −3 dB at 12 kHz at 48 kHz sample rate, and less at higher sample rates. Use the master EQ IN/OUT to compare.
 * Every control is an automatable host parameter (IDs `eq_*`). Changes are smoothed inside the DSP, so there is no zipper noise. Double-click a knob to reset it.
 * Zero latency (matched biquads, no oversampling). Realtime-safe: no allocation or locks on the audio thread.
-* EQ settings are saved with the session. Sessions saved before the EQ existed load with the EQ flat (all defaults).
+* EQ settings are saved with the session. Sessions saved before the EQ existed load with the EQ flat (all defaults). Sessions from v0.6.0-test load normally: their old band IN/OUT and ANALOG settings are ignored.
 * The DSP is the vendored `ConsoleEq4` engine in `Source/consoleeq/`. A quick offline check is in `tests/eq_test.cpp`: `g++ -std=c++17 -O2 tests/eq_test.cpp -o eq_test && ./eq_test`.
 
 Install on macOS:

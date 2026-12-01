@@ -12,7 +12,6 @@ namespace
         const juce::Colour maroon      { 0xff8e2026 };
         const juce::Colour knobGrey    { 0xff9a9ea2 };
         const juce::Colour lampRed     { 0xffff3b2f };
-        const juce::Colour lampAmber   { 0xffffa21f };
     }
 
     constexpr float startAngle = juce::MathConstants<float>::pi * 1.25f;   // -135 deg (7 o'clock)
@@ -187,7 +186,6 @@ EqPanel::EqPanel (juce::AudioProcessorValueTreeState& state)
         setupKnob (freq[b], IDs::freq (b), false, true);
         setupKnob (gain[b], IDs::gain (b), true, false);
         freqLabels[b] = EqSection::stepLabels (IDs::freq (b));
-        setupToggle (bandOut[b], IDs::bypass (b), "OUT", "IN");
     }
 
     setupToggle (bandShape[0], IDs::lfShelf, "SHELF", "BELL");
@@ -202,26 +200,21 @@ EqPanel::EqPanel (juce::AudioProcessorValueTreeState& state)
 
     setupKnob (trim,  IDs::trim,  false, false);
     setupKnob (drive, IDs::drive, true,  false);
-    setupToggle (analog, IDs::analog, "ON", "OFF");
     setupToggle (eqOut, IDs::bypassAll, "OUT", "IN");
 
     apvts.addParameterListener (IDs::bypassAll, this);
-    apvts.addParameterListener (IDs::analog, this);
 }
 
 EqPanel::~EqPanel()
 {
     apvts.removeParameterListener (EqSection::IDs::bypassAll, this);
-    apvts.removeParameterListener (EqSection::IDs::analog, this);
     cancelPendingUpdate();
 
     // Attachments must go before their components; then detach the LookAndFeel.
     sliderAttachments.clear();
-    for (auto* t : { &analog, &eqOut })
-        t->attachment.reset();
+    eqOut.attachment.reset();
     for (int b = 0; b < EqSection::numBands; ++b)
     {
-        bandOut[b].attachment.reset();
         bandShape[b].attachment.reset();
     }
     for (auto* c : getChildren())
@@ -291,8 +284,7 @@ void EqPanel::resized()
         bandCaption[b] = { x, captionY, bandW, captionH };
         placeKnob (freq[b], cx, 82.0f, 19.0f);
         placeKnob (gain[b], cx, 150.0f, 24.0f);
-        placeToggle (bandShape[b].button, cx - 28.0f, 214.0f);
-        placeToggle (bandOut[b].button,   cx + 28.0f, 214.0f);
+        placeToggle (bandShape[b].button, cx, 214.0f);
     }
 
     // Output section: TRIM / DRIVE knobs, EQ IN/OUT and ANALOG toggles with lamps
@@ -302,12 +294,11 @@ void EqPanel::resized()
     placeKnob (trim,  lx, 84.0f, 22.0f);
     placeKnob (drive, rx, 84.0f, 22.0f);
 
-    eqCaption     = { outX, 138.0f, outW * 0.5f, captionH };
-    analogCaption = { outX + outW * 0.5f, 138.0f, outW * 0.5f, captionH };
-    placeToggle (eqOut.button,  lx, 188.0f);
-    placeToggle (analog.button, rx, 188.0f);
-    eqLamp     = { lx + 26.0f, 188.0f };
-    analogLamp = { rx + 26.0f, 188.0f };
+    // Master EQ IN/OUT, centred under TRIM / DRIVE, with its red lamp beside it
+    const float mx = outX + outW * 0.5f;
+    eqCaption = { outX, 138.0f, outW, captionH };
+    placeToggle (eqOut.button, mx, 188.0f);
+    eqLamp = { mx + 26.0f, 188.0f };
 
     juce::ignoreUnused (H);
 }
@@ -437,7 +428,6 @@ void EqPanel::paint (juce::Graphics& g)
     engrave (g, "TRIM  dB",  trimCaption,  10.0f);
     engrave (g, "DRIVE  dB", driveCaption, 10.0f);
     engrave (g, "EQ",        eqCaption,    10.0f);
-    engrave (g, "ANALOG",    analogCaption, 10.0f);
 
     // Stepped selector legends and continuous scales
     paintStepLabels (g, hpf, hpfLabels);
@@ -455,12 +445,10 @@ void EqPanel::paint (juce::Graphics& g)
         paintStepLabels (g, freq[b], labels);
         paintScale (g, gain[b], gainScale);
         paintToggleLabels (g, bandShape[b]);
-        paintToggleLabels (g, bandOut[b]);
     }
     paintScale (g, trim, trimScale);
     paintScale (g, drive, driveScale);
     paintToggleLabels (g, eqOut);
-    paintToggleLabels (g, analog);
 
     const auto isOn = [this] (const juce::String& id)
     {
@@ -468,5 +456,4 @@ void EqPanel::paint (juce::Graphics& g)
         return v != nullptr && v->load() > 0.5f;
     };
     paintLamp (g, eqLamp, NeveColours::lampRed, ! isOn (EqSection::IDs::bypassAll));
-    paintLamp (g, analogLamp, NeveColours::lampAmber, isOn (EqSection::IDs::analog));
 }
