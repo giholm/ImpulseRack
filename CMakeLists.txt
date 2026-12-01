@@ -173,7 +173,9 @@ target_sources(ImpulseRackLite
         Source/PluginEditor.cpp
         Source/IRSection.cpp
         Source/RackLookAndFeel.cpp
-        Source/IRSlotComponent.cpp)
+        Source/IRSlotComponent.cpp
+        Source/EqSection.cpp
+        Source/EqPanel.cpp)
 
 target_compile_definitions(ImpulseRackLite
     PUBLIC

@@ -3,7 +3,9 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_events/juce_events.h>
 #include "IRSection.h"
-#if ! IMPULSERACK_LITE
+#if IMPULSERACK_LITE
+ #include "EqSection.h"
+#else
  #include "VSTHostSection.h"
 #endif
 
@@ -12,7 +14,8 @@
     ImpulseRackProcessor — top-level AudioProcessor.
 
     Signal flow per block:
-        input -> IRSection (IR A + IR B, equal-power blend) -> VSTHostSection (slot 1 -> ... -> slot 5) -> output
+        Full: input -> IRSection (IR A + IR B, equal-power blend) -> VSTHostSection (slot 1 -> ... -> slot 5) -> output
+        Lite: input -> IRSection -> EqSection (1081-style 4-band EQ, zero latency) -> output
 
     Reported latency = IR convolution latency + sum of the active hosted plugins'
     latencies (the chain is serial, so latencies add). A low-rate timer re-checks
@@ -55,7 +58,9 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     IRSection&      getIRSection() noexcept { return irSection; }
-   #if ! IMPULSERACK_LITE
+   #if IMPULSERACK_LITE
+    juce::AudioProcessorValueTreeState& getAPVTS() noexcept { return apvts; }
+   #else
     VSTHostSection& getVSTHost() noexcept   { return vstHost; }
    #endif
 
@@ -64,7 +69,10 @@ private:
     void updateLatency();
 
     IRSection irSection;
-   #if ! IMPULSERACK_LITE
+   #if IMPULSERACK_LITE
+    juce::AudioProcessorValueTreeState apvts { *this, nullptr, EqSection::stateType, EqSection::createParameterLayout() };
+    EqSection eqSection;
+   #else
     VSTHostSection vstHost;
    #endif
 

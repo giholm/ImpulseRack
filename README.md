@@ -116,8 +116,26 @@ Manual steps:
 **ImpulseRack Lite** is the IR loader on its own, without the plugin host. It has the same IR A / IR B slots (LOAD, BYPASS, GAIN, Ø PHASE), the shared equal-power **BLEND** knob, **ALIGN** with its status text, and the same rack look, in a smaller window. It never scans or loads other plugins, so use it if you only need IR loading or if the full version's plugin scan causes trouble in your DAW.
 
 * Its own plugin ID (`aufx IRLt Myst`) and bundle names (`ImpulseRack Lite.vst3` / `ImpulseRack Lite.component`), so it installs **alongside** the full ImpulseRack without conflicts. Neither installer removes the other version.
-* IR paths, gains, bypass, phase, blend and align are all saved with your DAW session. Reported latency is the IR section's latency, as in the full version.
+* IR paths, gains, bypass, phase, blend, align and all EQ settings are saved with your DAW session. Reported latency is the IR section's latency (the EQ adds none).
 * Built from the same sources with `IMPULSERACK_LITE=1` (CMake target `ImpulseRackLite`). CI uploads it as the `ImpulseRackLite-macOS` artifact.
+
+### Lite: 1081-style console EQ
+
+The Lite version has a 4-band console EQ panel directly below the IR loader. The signal flow is **IR A/B → EQ → output**. The panel is a custom-painted, Neve 1081-style blue-grey faceplate with Marconi-style knobs and chrome toggles. The full ImpulseRack does **not** include the EQ.
+
+| Section | Controls |
+|---|---|
+| HPF / LPF | 18 dB/oct stepped selectors: HPF OFF/27/47/82/150/270 Hz, LPF OFF/3.9k/5.6k/8.2k/12k/18k |
+| LF | Stepped freq 33/56/100/180/330 Hz, gain ±18 dB, SHELF/BELL, IN/OUT |
+| LMF | Stepped freq 220–1200 Hz (10 steps), gain ±18 dB, HI-Q, IN/OUT |
+| HMF | Stepped freq 1.5–8.2 kHz (10 steps), gain ±18 dB, HI-Q, IN/OUT |
+| HF | Stepped freq 3.3/4.7/6.8/10/15 kHz, gain ±18 dB, SHELF/BELL, IN/OUT |
+| Output | TRIM ±24 dB, ANALOG saturation ON/OFF + DRIVE 0–24 dB, EQ IN/OUT (red lamp = EQ in) |
+
+* Every control is an automatable host parameter (IDs `eq_*`). Changes are smoothed inside the DSP, so there is no zipper noise. Double-click a knob to reset it.
+* Zero latency (matched biquads, no oversampling). Realtime-safe: no allocation or locks on the audio thread.
+* EQ settings are saved with the session. Sessions saved before the EQ existed load with the EQ flat (all defaults).
+* The DSP is the vendored `ConsoleEq4` engine in `Source/consoleeq/`. A quick offline check is in `tests/eq_test.cpp`: `g++ -std=c++17 -O2 tests/eq_test.cpp -o eq_test && ./eq_test`.
 
 Install on macOS:
 

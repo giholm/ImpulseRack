@@ -4,7 +4,7 @@
 #endif
 
 #if IMPULSERACK_LITE
-namespace lite { constexpr int width = 800, height = 10 + 64 + 8 + 262 + 10; }
+namespace lite { constexpr int width = 800, height = 10 + 64 + 8 + 262 + 8 + EqPanel::preferredHeight + 10; }
 #endif
 
 ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
@@ -12,6 +12,9 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
       rackProcessor (p),
       irSlotA (0, p.getIRSection()),
       irSlotB (1, p.getIRSection())
+     #if IMPULSERACK_LITE
+      , eqPanel (p.getAPVTS())
+     #endif
 {
     setLookAndFeel (&rackLookAndFeel);
 
@@ -93,6 +96,7 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
     refreshAlign();
 
    #if IMPULSERACK_LITE
+    addAndMakeVisible (eqPanel);
     setSize (lite::width, lite::height);
    #else
     for (int i = 0; i < VSTHostSection::numSlots; ++i)
@@ -228,7 +232,7 @@ void ImpulseRackEditor::paint (juce::Graphics& g)
     g.setFont (subFont);
     g.setColour (RackColours::text.withAlpha (0.7f));
    #if IMPULSERACK_LITE
-    const char* subtitle = "DUAL IR LOADER  /  PHASE ALIGN";
+    const char* subtitle = "DUAL IR LOADER  /  PHASE ALIGN  /  CONSOLE EQ";
    #else
     const char* subtitle = "DUAL IR LOADER  /  5-SLOT VST HOST";
    #endif
@@ -286,7 +290,10 @@ void ImpulseRackEditor::resized()
     blendBLabel.setBounds (ends.removeFromRight (24));
     blendSlider.setBounds (blendArea);
 
-   #if ! IMPULSERACK_LITE
+   #if IMPULSERACK_LITE
+    area.removeFromTop (8);
+    eqPanel.setBounds (area.removeFromTop (EqPanel::preferredHeight));
+   #else
     area.removeFromTop (8);
 
     // VST chain panel with a viewport holding the five slots

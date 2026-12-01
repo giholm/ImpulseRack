@@ -4,7 +4,9 @@
 #include "PluginProcessor.h"
 #include "RackLookAndFeel.h"
 #include "IRSlotComponent.h"
-#if ! IMPULSERACK_LITE
+#if IMPULSERACK_LITE
+ #include "EqPanel.h"
+#else
  #include "PluginSlotComponent.h"
 #endif
 
@@ -15,7 +17,7 @@
       - IR panel: IR A | shared BLEND knob (A..B) + ALIGN toggle/status | IR B,
       - plugin-chain panel with five slots inside a Viewport.
 */
-// Lite build (IMPULSERACK_LITE=1): header + IR panel only, window sized to the IR panel.
+// Lite build (IMPULSERACK_LITE=1): header + IR panel + 1081-style EQ panel below it (no plugin host).
 class ImpulseRackEditor : public juce::AudioProcessorEditor,
                          private juce::ChangeListener
                         #if ! IMPULSERACK_LITE
@@ -55,7 +57,9 @@ private:
     juce::Label alignStatus1, alignStatus2;
     void refreshAlign();
 
-   #if ! IMPULSERACK_LITE
+   #if IMPULSERACK_LITE
+    EqPanel eqPanel;   // directly below the IR panel (signal flow IR -> EQ)
+   #else
     // Plugin library toolbar at the top of the plugin-chain panel
     juce::TextButton libraryButton { "PLUGIN LIBRARY" };
     juce::TextButton selectFolderButton { "SELECT VST3 FOLDER" };

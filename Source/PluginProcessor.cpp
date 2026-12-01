@@ -17,7 +17,9 @@ ImpulseRackProcessor::ImpulseRackProcessor()
                                 .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                                 .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
-   #if ! IMPULSERACK_LITE
+   #if IMPULSERACK_LITE
+    eqSection.attach (apvts);
+   #else
     vstHost.onChainChanged = [this] { updateLatency(); };
    #endif
     startTimerHz (2);
@@ -35,7 +37,9 @@ ImpulseRackProcessor::~ImpulseRackProcessor()
 void ImpulseRackProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     irSection.prepare (sampleRate, samplesPerBlock, 2);
-   #if ! IMPULSERACK_LITE
+   #if IMPULSERACK_LITE
+    eqSection.prepare (sampleRate, samplesPerBlock, 2);
+   #else
     vstHost.prepare (sampleRate, samplesPerBlock);
    #endif
     updateLatency();
@@ -66,6 +70,8 @@ void ImpulseRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     irSection.process (buffer, midi);
 
    #if IMPULSERACK_LITE
+    // 2) Console EQ on the IR output (zero latency, smoothed parameters)
+    eqSection.process (buffer);
     midi.clear();
    #else
     // 2) Hosted plugin chain (slot 1 -> 5) processes the IR output
@@ -78,7 +84,7 @@ void ImpulseRackProcessor::updateLatency()
 {
     // Serial chain (IR section -> plugin slots): latencies add, independent of order.
    #if IMPULSERACK_LITE
-    const int total = irSection.getLatency();
+    const int total = irSection.getLatency() + eqSection.getLatency();
    #else
     const int total = irSection.getLatency() + vstHost.getTotalLatency();
    #endif
@@ -99,7 +105,9 @@ void ImpulseRackProcessor::getStateInformation (juce::MemoryBlock& destData)
     juce::ValueTree root (rootType);
     root.setProperty ("version", 1, nullptr);
     root.appendChild (irSection.getState(), nullptr);
-   #if ! IMPULSERACK_LITE
+   #if IMPULSERACK_LITE
+    root.appendChild (apvts.copyState(), nullptr);
+   #else
     root.appendChild (vstHost.getState(), nullptr);
    #endif
 
@@ -123,7 +131,14 @@ void ImpulseRackProcessor::setStateInformation (const void* data, int sizeInByte
         return;
 
     irSection.setState (root.getChildWithName (IRSection::stateType));
-   #if ! IMPULSERACK_LITE
+   #if IMPULSERACK_LITE
+    // Sessions saved before the EQ existed have no EQ child -> EQ at defaults (flat).
+    const auto eqState = root.getChildWithName (EqSection::stateType);
+    if (eqState.isValid())
+        apvts.replaceState (eqState);
+    else
+        EqSection::resetToDefaults (apvts);
+   #else
     vstHost.setState (root.getChildWithName (VSTHostSection::stateType));
    #endif
     updateLatency();
