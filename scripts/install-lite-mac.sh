@@ -4,10 +4,10 @@
 # and clears the macOS quarantine flag so DAWs can load them.
 set -euo pipefail
 
-VERSION="v0.8.0-test"
-ZIP_NAME="ImpulseRackLite-macOS-v0.8.0.zip"
+VERSION="v0.9.0-test"
+ZIP_NAME="ImpulseRackLite-macOS-v0.9.0.zip"
 URL="https://github.com/giholm/ImpulseRack/releases/download/${VERSION}/${ZIP_NAME}"
-SHA256="0eea43d813c3ed50f618bfb988ace50064901cf38203b8cfffbd8ec077b6b4fa"
+SHA256="816ba9a1b29b96240421e4eb52a943d2a269390948430ca2ec929df2f717f5fa"
 
 VST3_DIR="$HOME/Library/Audio/Plug-Ins/VST3"
 AU_DIR="$HOME/Library/Audio/Plug-Ins/Components"
