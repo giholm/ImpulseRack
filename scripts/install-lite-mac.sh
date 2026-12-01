@@ -7,7 +7,7 @@ set -euo pipefail
 VERSION="v0.5.0-test"
 ZIP_NAME="ImpulseRackLite-macOS-v0.5.0.zip"
 URL="https://github.com/giholm/ImpulseRack/releases/download/${VERSION}/${ZIP_NAME}"
-SHA256="PLACEHOLDER"
+SHA256="e3e3c92f68f3297a2f5ed72b506d5e5b65f0cd05bd881c5509a3de7cc0a57d68"
 
 VST3_DIR="$HOME/Library/Audio/Plug-Ins/VST3"
 AU_DIR="$HOME/Library/Audio/Plug-Ins/Components"
