@@ -3,7 +3,9 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_events/juce_events.h>
 #include "IRSection.h"
-#include "VSTHostSection.h"
+#if ! IMPULSERACK_LITE
+ #include "VSTHostSection.h"
+#endif
 
 //==============================================================================
 /**
@@ -32,8 +34,13 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
+   #if IMPULSERACK_LITE
+    const juce::String getName() const override { return "ImpulseRack Lite"; }
+    bool acceptsMidi() const override  { return false; }
+   #else
     const juce::String getName() const override { return "ImpulseRack"; }
-    bool acceptsMidi() const override  { return true; }
+    bool acceptsMidi() const override  { return true; }   // forwarded to hosted plugins
+   #endif
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
@@ -48,14 +55,18 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     IRSection&      getIRSection() noexcept { return irSection; }
+   #if ! IMPULSERACK_LITE
     VSTHostSection& getVSTHost() noexcept   { return vstHost; }
+   #endif
 
 private:
     void timerCallback() override { updateLatency(); }
     void updateLatency();
 
     IRSection irSection;
+   #if ! IMPULSERACK_LITE
     VSTHostSection vstHost;
+   #endif
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ImpulseRackProcessor)
 };

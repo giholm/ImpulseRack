@@ -143,3 +143,51 @@ target_link_libraries(ImpulseRack
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# ------------------------------------------------------------------------------
+#  ImpulseRack Lite — IR loader only (no VST hosting / scanning).
+#  Same sources as the full plugin minus the host code, built with IMPULSERACK_LITE=1.
+#  Own identity (Myst / IRLt), so it installs side by side with the full version.
+# ------------------------------------------------------------------------------
+juce_add_plugin(ImpulseRackLite
+    PRODUCT_NAME                "ImpulseRack Lite"
+    COMPANY_NAME                "MyStudio"
+    BUNDLE_ID                   "com.mystudio.impulseracklite"
+    PLUGIN_MANUFACTURER_CODE    Myst
+    PLUGIN_CODE                 IRLt
+    FORMATS                     VST3 AU
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    NEEDS_CURL                  FALSE
+    NEEDS_WEB_BROWSER           FALSE
+    VST3_CATEGORIES             Fx
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+    COPY_PLUGIN_AFTER_BUILD     ${IMPULSERACK_COPY_AFTER_BUILD})
+
+target_sources(ImpulseRackLite
+    PRIVATE
+        Source/PluginProcessor.cpp
+        Source/PluginEditor.cpp
+        Source/IRSection.cpp
+        Source/RackLookAndFeel.cpp
+        Source/IRSlotComponent.cpp)
+
+target_compile_definitions(ImpulseRackLite
+    PUBLIC
+        IMPULSERACK_LITE=1
+        JUCE_VST3_CAN_REPLACE_VST2=0
+        JUCE_USE_CURL=0
+        JUCE_WEB_BROWSER=0)
+
+target_link_libraries(ImpulseRackLite
+    PRIVATE
+        juce::juce_audio_utils
+        juce::juce_audio_processors
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)

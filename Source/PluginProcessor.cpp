@@ -3,7 +3,11 @@
 
 namespace
 {
+   #if IMPULSERACK_LITE
+    const juce::Identifier rootType       { "ImpulseRackLiteState" };
+   #else
     const juce::Identifier rootType       { "ImpulseRackState" };
+   #endif
     const juce::Identifier legacyRootType { "RackPluginState" };  // sessions saved before the ImpulseRack rename
 }
 
@@ -13,27 +17,35 @@ ImpulseRackProcessor::ImpulseRackProcessor()
                                 .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                                 .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
+   #if ! IMPULSERACK_LITE
     vstHost.onChainChanged = [this] { updateLatency(); };
+   #endif
     startTimerHz (2);
 }
 
 ImpulseRackProcessor::~ImpulseRackProcessor()
 {
     stopTimer();
+   #if ! IMPULSERACK_LITE
     vstHost.onChainChanged = nullptr;
+   #endif
 }
 
 //==============================================================================
 void ImpulseRackProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     irSection.prepare (sampleRate, samplesPerBlock, 2);
+   #if ! IMPULSERACK_LITE
     vstHost.prepare (sampleRate, samplesPerBlock);
+   #endif
     updateLatency();
 }
 
 void ImpulseRackProcessor::releaseResources()
 {
+   #if ! IMPULSERACK_LITE
     vstHost.release();
+   #endif
     irSection.reset();
 }
 
@@ -53,15 +65,23 @@ void ImpulseRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     // 1) Dual IR loader (A/B equal-power blend), written in place
     irSection.process (buffer, midi);
 
+   #if IMPULSERACK_LITE
+    midi.clear();
+   #else
     // 2) Hosted plugin chain (slot 1 -> 5) processes the IR output
     vstHost.setPlayHead (getPlayHead());
     vstHost.processChain (buffer, midi);
+   #endif
 }
 
 void ImpulseRackProcessor::updateLatency()
 {
     // Serial chain (IR section -> plugin slots): latencies add, independent of order.
+   #if IMPULSERACK_LITE
+    const int total = irSection.getLatency();
+   #else
     const int total = irSection.getLatency() + vstHost.getTotalLatency();
+   #endif
 
     if (total != getLatencySamples())
         setLatencySamples (total);
@@ -79,7 +99,9 @@ void ImpulseRackProcessor::getStateInformation (juce::MemoryBlock& destData)
     juce::ValueTree root (rootType);
     root.setProperty ("version", 1, nullptr);
     root.appendChild (irSection.getState(), nullptr);
+   #if ! IMPULSERACK_LITE
     root.appendChild (vstHost.getState(), nullptr);
+   #endif
 
     if (auto xml = root.createXml())
         copyXmlToBinary (*xml, destData);
@@ -92,11 +114,18 @@ void ImpulseRackProcessor::setStateInformation (const void* data, int sizeInByte
         return;
 
     const auto root = juce::ValueTree::fromXml (*xml);
+   #if IMPULSERACK_LITE
+    juce::ignoreUnused (legacyRootType);
+    if (! root.hasType (rootType))
+   #else
     if (! root.hasType (rootType) && ! root.hasType (legacyRootType))
+   #endif
         return;
 
     irSection.setState (root.getChildWithName (IRSection::stateType));
+   #if ! IMPULSERACK_LITE
     vstHost.setState (root.getChildWithName (VSTHostSection::stateType));
+   #endif
     updateLatency();
 }
 

@@ -110,3 +110,19 @@ Manual steps:
 4. Restart your DAW and rescan (Logic: *Settings → Plug-in Manager → Reset & Rescan*). It appears as **MyStudio → ImpulseRack**.
 
 > **Note on the name:** the plugin was renamed from *RackPlugin* to **ImpulseRack**. Test builds up to v0.3.0 still install as `RackPlugin.vst3` / `RackPlugin.component` and show up as *MyStudio → RackPlugin*. The plugin ID (`Myst` / `RKPL`) has not changed, so existing DAW sessions keep loading after the update. The installer removes old `RackPlugin` bundles from your user plug-in folders so you don't end up with duplicates. The legacy CMake options `-DRACKPLUGIN_FETCH_JUCE` / `-DRACKPLUGIN_COPY_AFTER_BUILD` still work as aliases.
+
+## ImpulseRack Lite
+
+**ImpulseRack Lite** is the IR loader on its own, without the plugin host. It has the same IR A / IR B slots (LOAD, BYPASS, GAIN, Ø PHASE), the shared equal-power **BLEND** knob, **ALIGN** with its status text, and the same rack look, in a smaller window. It never scans or loads other plugins, so use it if you only need IR loading or if the full version's plugin scan causes trouble in your DAW.
+
+* Its own plugin ID (`aufx IRLt Myst`) and bundle names (`ImpulseRack Lite.vst3` / `ImpulseRack Lite.component`), so it installs **alongside** the full ImpulseRack without conflicts. Neither installer removes the other version.
+* IR paths, gains, bypass, phase, blend and align are all saved with your DAW session. Reported latency is the IR section's latency, as in the full version.
+* Built from the same sources with `IMPULSERACK_LITE=1` (CMake target `ImpulseRackLite`). CI uploads it as the `ImpulseRackLite-macOS` artifact.
+
+Install on macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/giholm/ImpulseRack/main/scripts/install-lite-mac.sh | bash
+```
+
+Then restart your DAW and rescan. It appears as **MyStudio → ImpulseRack Lite**.

@@ -1,5 +1,11 @@
 #include "PluginEditor.h"
-#include "PluginLibraryMenu.h"
+#if ! IMPULSERACK_LITE
+ #include "PluginLibraryMenu.h"
+#endif
+
+#if IMPULSERACK_LITE
+namespace lite { constexpr int width = 800, height = 10 + 64 + 8 + 262 + 10; }
+#endif
 
 ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
     : juce::AudioProcessorEditor (&p),
@@ -10,12 +16,14 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
     setLookAndFeel (&rackLookAndFeel);
 
     irPanel.setText ("Impulse Response Loader");
-    vstPanel.setText ("Plugin Chain  -  VST3 Host");
     addAndMakeVisible (irPanel);
-    addAndMakeVisible (vstPanel);
 
     addAndMakeVisible (irSlotA);
     addAndMakeVisible (irSlotB);
+
+   #if ! IMPULSERACK_LITE
+    vstPanel.setText ("Plugin Chain  -  VST3 Host");
+    addAndMakeVisible (vstPanel);
 
     // Plugin library toolbar: choose which folder(s) get scanned (never the whole system).
     libraryButton.setTooltip ("Choose VST3 folders, rescan, clear the plugin list");
@@ -32,6 +40,7 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
     addAndMakeVisible (scanLed);
     addAndMakeVisible (libraryStatus);
     p.getVSTHost().addListener (this);
+   #endif
 
     // BLEND knob: 0 = only IR A, 1 = only IR B (equal-power crossfade in IRSection)
     auto& ir = p.getIRSection();
@@ -83,6 +92,9 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
     ir.addChangeListener (this);
     refreshAlign();
 
+   #if IMPULSERACK_LITE
+    setSize (lite::width, lite::height);
+   #else
     for (int i = 0; i < VSTHostSection::numSlots; ++i)
     {
         pluginSlots[(size_t) i] = std::make_unique<PluginSlotComponent> (i, p.getVSTHost());
@@ -95,22 +107,26 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
 
     updateLibraryStatus();
     setSize (800, 770);
+   #endif
 }
 
 ImpulseRackEditor::~ImpulseRackEditor()
 {
     rackProcessor.getIRSection().removeChangeListener (this);
+   #if ! IMPULSERACK_LITE
     rackProcessor.getVSTHost().removeListener (this);
 
     // Destroy slot components (and their plugin editor windows) before the LookAndFeel.
     slotViewport.setViewedComponent (nullptr, false);
     for (auto& s : pluginSlots)
         s.reset();
+   #endif
 
     setLookAndFeel (nullptr);
 }
 
 //==============================================================================
+#if ! IMPULSERACK_LITE
 void ImpulseRackEditor::updateLibraryStatus()
 {
     auto& host = rackProcessor.getVSTHost();
@@ -122,6 +138,7 @@ void ImpulseRackEditor::updateLibraryStatus()
     scanLed.setOn (scanning);
     selectFolderButton.setEnabled (! scanning);
 }
+#endif
 
 //==============================================================================
 void ImpulseRackEditor::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -192,7 +209,11 @@ void ImpulseRackEditor::paint (juce::Graphics& g)
     g.setFont (titleFont);
     {
         // Two-tone "IMPULSERACK" wordmark: IMPULSE in accent, RACK in panel text colour.
+       #if IMPULSERACK_LITE
+        const juce::String part1 ("IMPULSE"), part2 ("RACK LITE");
+       #else
         const juce::String part1 ("IMPULSE"), part2 ("RACK");
+       #endif
         auto titleArea = headerArea.reduced (28, 0).withTrimmedBottom (14);
         const int w1 = juce::roundToInt (juce::GlyphArrangement::getStringWidth (titleFont, part1));
 
@@ -206,7 +227,12 @@ void ImpulseRackEditor::paint (juce::Graphics& g)
     subFont.setExtraKerningFactor (0.2f);
     g.setFont (subFont);
     g.setColour (RackColours::text.withAlpha (0.7f));
-    g.drawText ("DUAL IR LOADER  /  5-SLOT VST HOST", headerArea.reduced (30, 0).withTrimmedTop (34),
+   #if IMPULSERACK_LITE
+    const char* subtitle = "DUAL IR LOADER  /  PHASE ALIGN";
+   #else
+    const char* subtitle = "DUAL IR LOADER  /  5-SLOT VST HOST";
+   #endif
+    g.drawText (subtitle, headerArea.reduced (30, 0).withTrimmedTop (34),
                 juce::Justification::centredLeft, false);
 
     // Power LED in the header
@@ -260,6 +286,7 @@ void ImpulseRackEditor::resized()
     blendBLabel.setBounds (ends.removeFromRight (24));
     blendSlider.setBounds (blendArea);
 
+   #if ! IMPULSERACK_LITE
     area.removeFromTop (8);
 
     // VST chain panel with a viewport holding the five slots
@@ -285,4 +312,5 @@ void ImpulseRackEditor::resized()
 
     for (int i = 0; i < VSTHostSection::numSlots; ++i)
         pluginSlots[(size_t) i]->setBounds (0, i * (slotHeight + slotGap), slotContainer.getWidth(), slotHeight);
+   #endif
 }

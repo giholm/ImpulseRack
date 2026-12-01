@@ -4,7 +4,9 @@
 #include "PluginProcessor.h"
 #include "RackLookAndFeel.h"
 #include "IRSlotComponent.h"
-#include "PluginSlotComponent.h"
+#if ! IMPULSERACK_LITE
+ #include "PluginSlotComponent.h"
+#endif
 
 //==============================================================================
 /**
@@ -13,9 +15,12 @@
       - IR panel: IR A | shared BLEND knob (A..B) + ALIGN toggle/status | IR B,
       - plugin-chain panel with five slots inside a Viewport.
 */
+// Lite build (IMPULSERACK_LITE=1): header + IR panel only, window sized to the IR panel.
 class ImpulseRackEditor : public juce::AudioProcessorEditor,
-                         private juce::ChangeListener,
-                         private VSTHostSection::Listener
+                         private juce::ChangeListener
+                        #if ! IMPULSERACK_LITE
+                         , private VSTHostSection::Listener
+                        #endif
 {
 public:
     explicit ImpulseRackEditor (ImpulseRackProcessor&);
@@ -26,9 +31,11 @@ public:
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;   // IRSection state restored
+   #if ! IMPULSERACK_LITE
     void scanStateChanged (bool) override { updateLibraryStatus(); }
     void libraryChanged() override        { updateLibraryStatus(); }
     void updateLibraryStatus();
+   #endif
 
     ImpulseRackProcessor& rackProcessor;
 
@@ -48,6 +55,7 @@ private:
     juce::Label alignStatus1, alignStatus2;
     void refreshAlign();
 
+   #if ! IMPULSERACK_LITE
     // Plugin library toolbar at the top of the plugin-chain panel
     juce::TextButton libraryButton { "PLUGIN LIBRARY" };
     juce::TextButton selectFolderButton { "SELECT VST3 FOLDER" };
@@ -57,6 +65,7 @@ private:
     juce::Viewport slotViewport;
     juce::Component slotContainer;
     std::array<std::unique_ptr<PluginSlotComponent>, VSTHostSection::numSlots> pluginSlots;
+   #endif
 
     juce::Rectangle<int> headerArea;
 

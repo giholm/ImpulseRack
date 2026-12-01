@@ -20,35 +20,52 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel -- -quiet
 
+
       - name: Collect and ad-hoc sign plugins
         run: |
-          mkdir -p dist
-          cp -R "$(find build -type d -name ImpulseRack.vst3 -path '*Release*' | head -n 1)" dist/
-          cp -R "$(find build -type d -name ImpulseRack.component -path '*Release*' | head -n 1)" dist/
-          codesign --force --deep --sign - dist/ImpulseRack.vst3
-          codesign --force --deep --sign - dist/ImpulseRack.component
-          codesign --verify --verbose dist/ImpulseRack.vst3 dist/ImpulseRack.component
+          # Full version -> dist/, Lite -> lite/dist/ (each zip contains a top-level "dist" folder).
+          mkdir -p dist lite/dist
+          cp -R "$(find build -type d -name 'ImpulseRack.vst3' -path '*Release*' | head -n 1)" dist/
+          cp -R "$(find build -type d -name 'ImpulseRack.component' -path '*Release*' | head -n 1)" dist/
+          cp -R "$(find build -type d -name 'ImpulseRack Lite.vst3' -path '*Release*' | head -n 1)" lite/dist/
+          cp -R "$(find build -type d -name 'ImpulseRack Lite.component' -path '*Release*' | head -n 1)" lite/dist/
+          for b in "dist/ImpulseRack.vst3" "dist/ImpulseRack.component" "lite/dist/ImpulseRack Lite.vst3" "lite/dist/ImpulseRack Lite.component"; do
+            codesign --force --deep --sign - "$b"
+            codesign --verify --verbose "$b"
+          done
           lipo -info dist/ImpulseRack.vst3/Contents/MacOS/ImpulseRack
+          lipo -info "lite/dist/ImpulseRack Lite.vst3/Contents/MacOS/ImpulseRack Lite"
 
       - name: Validate VST3 (pluginval)
         run: |
           curl -sL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
           unzip -q pluginval.zip
           pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --skip-gui-tests --validate-in-process --validate dist/ImpulseRack.vst3
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --skip-gui-tests --validate-in-process --validate "lite/dist/ImpulseRack Lite.vst3"
 
       - name: Validate AU (auval)
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R dist/ImpulseRack.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "lite/dist/ImpulseRack Lite.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
           sleep 2
           auval -strict -v aufx RKPL Myst
+          auval -strict -v aufx IRLt Myst
 
       - name: Package
-        run: ditto -c -k --keepParent dist ImpulseRack-macOS.zip
+        run: |
+          ditto -c -k --keepParent dist ImpulseRack-macOS.zip
+          (cd lite && ditto -c -k --keepParent dist ../ImpulseRackLite-macOS.zip)
 
-      - name: Upload artefact
+      - name: Upload artefact (full)
         uses: actions/upload-artifact@v4
         with:
           name: ImpulseRack-macOS
           path: ImpulseRack-macOS.zip
+
+      - name: Upload artefact (Lite)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImpulseRackLite-macOS
+          path: ImpulseRackLite-macOS.zip
