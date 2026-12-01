@@ -7,8 +7,9 @@
 namespace lite
 {
     constexpr int titleH = 68, footerH = 26, margin = 10, irH = 262, gap = 8;
-    constexpr int width = 800, height = titleH + margin + irH + gap + EqPanel::preferredHeight + margin + footerH;
-    constexpr const char* version = "v0.10.0";
+    constexpr int width = 800, height = titleH + margin + irH + gap + EqPanel::preferredHeight
+                           + gap + CompPanel::preferredHeight + margin + footerH;
+    constexpr const char* version = "v0.11.0";
 }
 #endif
 
@@ -19,6 +20,7 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
       irSlotB (1, p.getIRSection())
      #if IMPULSERACK_LITE
       , eqPanel (p.getAPVTS())
+      , compPanel (p.getAPVTS(), p.getCompSection())
      #endif
 {
    #if IMPULSERACK_LITE
@@ -119,6 +121,7 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
 
    #if IMPULSERACK_LITE
     addAndMakeVisible (eqPanel);
+    addAndMakeVisible (compPanel);
     setSize (lite::width, lite::height);
    #else
     for (int i = 0; i < VSTHostSection::numSlots; ++i)
@@ -248,7 +251,7 @@ void ImpulseRackEditor::paintLiteChrome (juce::Graphics& g)
         g.strokePath (p, juce::PathStrokeType (0.5f));
     }
 
-    const juce::String subText (juce::CharPointer_UTF8 ("DUAL IR LOADER \xc2\xb7 CONSOLE EQ"));
+    const juce::String subText (juce::CharPointer_UTF8 ("DUAL IR LOADER \xc2\xb7 CONSOLE EQ \xc2\xb7 OPTO COMP"));
     const auto subFont = Garian::label (9.5f);
     const float natural = Garian::trackedWidth (subText, subFont, 0.0f);
     const float tracking = (wmW - natural) / (subFont.getHeight() * (float) juce::jmax (1, subText.length() - 1));
@@ -330,7 +333,7 @@ void ImpulseRackEditor::paint (juce::Graphics& g)
     g.setFont (subFont);
     g.setColour (RackColours::text.withAlpha (0.7f));
    #if IMPULSERACK_LITE
-    const char* subtitle = "DUAL IR LOADER  /  PHASE ALIGN  /  CONSOLE EQ";
+    const char* subtitle = "DUAL IR LOADER  /  PHASE ALIGN  /  CONSOLE EQ  /  OPTO COMP";
    #else
     const char* subtitle = "DUAL IR LOADER  /  5-SLOT VST HOST";
    #endif
@@ -406,6 +409,8 @@ void ImpulseRackEditor::resized()
    #if IMPULSERACK_LITE
     area.removeFromTop (8);
     eqPanel.setBounds (area.removeFromTop (EqPanel::preferredHeight));
+    area.removeFromTop (lite::gap);
+    compPanel.setBounds (area.removeFromTop (CompPanel::preferredHeight));   // IR -> EQ -> compressor
    #else
     area.removeFromTop (8);
 

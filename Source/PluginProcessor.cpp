@@ -11,6 +11,15 @@ namespace
     const juce::Identifier legacyRootType { "RackPluginState" };  // sessions saved before the ImpulseRack rename
 }
 
+#if IMPULSERACK_LITE
+juce::AudioProcessorValueTreeState::ParameterLayout ImpulseRackProcessor::createLiteLayout()
+{
+    auto layout = EqSection::createParameterLayout();
+    CompSection::addParameters (layout);
+    return layout;
+}
+#endif
+
 //==============================================================================
 ImpulseRackProcessor::ImpulseRackProcessor()
     : juce::AudioProcessor (BusesProperties()
@@ -19,6 +28,7 @@ ImpulseRackProcessor::ImpulseRackProcessor()
 {
    #if IMPULSERACK_LITE
     eqSection.attach (apvts);
+    compSection.attach (apvts);
    #else
     vstHost.onChainChanged = [this] { updateLatency(); };
    #endif
@@ -39,6 +49,7 @@ void ImpulseRackProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     irSection.prepare (sampleRate, samplesPerBlock, 2);
    #if IMPULSERACK_LITE
     eqSection.prepare (sampleRate, samplesPerBlock, 2);
+    compSection.prepare (sampleRate);
    #else
     vstHost.prepare (sampleRate, samplesPerBlock);
    #endif
@@ -72,6 +83,8 @@ void ImpulseRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
    #if IMPULSERACK_LITE
     // 2) Console EQ on the IR output (zero latency, smoothed parameters)
     eqSection.process (buffer);
+    // 3) LA-3A-style opto compressor after the EQ (zero latency, click-free bypass)
+    compSection.process (buffer);
     midi.clear();
    #else
     // 2) Hosted plugin chain (slot 1 -> 5) processes the IR output
@@ -84,7 +97,7 @@ void ImpulseRackProcessor::updateLatency()
 {
     // Serial chain (IR section -> plugin slots): latencies add, independent of order.
    #if IMPULSERACK_LITE
-    const int total = irSection.getLatency() + eqSection.getLatency();
+    const int total = irSection.getLatency() + eqSection.getLatency() + compSection.getLatency();
    #else
     const int total = irSection.getLatency() + vstHost.getTotalLatency();
    #endif
@@ -135,9 +148,16 @@ void ImpulseRackProcessor::setStateInformation (const void* data, int sizeInByte
     // Sessions saved before the EQ existed have no EQ child -> EQ at defaults (flat).
     const auto eqState = root.getChildWithName (EqSection::stateType);
     if (eqState.isValid())
+    {
         apvts.replaceState (EqSection::withoutRetiredParameters (eqState));   // old band IN/OUT + ANALOG are ignored
+        // Sessions saved before the compressor existed: comp_* at their (neutral) defaults.
+        CompSection::defaultMissingParameters (apvts, eqState);
+    }
     else
+    {
         EqSection::resetToDefaults (apvts);
+        CompSection::resetToDefaults (apvts);
+    }
    #else
     vstHost.setState (root.getChildWithName (VSTHostSection::stateType));
    #endif

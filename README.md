@@ -117,13 +117,14 @@ Manual steps:
 
 * Its own plugin ID (`aufx IRLt Myst`) and bundle names (`ImpulseRack Lite.vst3` / `ImpulseRack Lite.component`), so it installs **alongside** the full ImpulseRack without conflicts. Neither installer removes the other version.
 * **Auto-align, always on:** Lite has no ALIGN button. Whenever both IRs are loaded (with LOAD IR, drag-and-drop, or a reopened session), they are time- and polarity-aligned automatically, using the same algorithm as the full version's ALIGN. The result appears under the BLEND knob, e.g. `ALIGNED: A +0.77 ms / POLARITY FLIPPED`. Alignment is always calculated from the original IR files, so a reopened session ends up exactly as aligned as when you loaded the IRs, never shifted twice. Older Lite sessions saved with ALIGN off now open aligned. Ø PHASE still works on top of it.
-* IR paths, gains, bypass, phase, blend and all EQ settings are saved with your DAW session. Reported latency is the IR section's latency (the EQ adds none).
-* **GARIAN Digital Audio GUI** (since v0.10.0): the Lite window (800 × 634) follows the GARIAN brand guide. It has:
+* IR paths, gains, bypass, phase, blend and all EQ and compressor settings are saved with your DAW session. Reported latency is the IR section's latency (the EQ and compressor add none).
+* **GARIAN Digital Audio GUI** (since v0.10.0): the Lite window (800 × 842 since v0.11.0) follows the GARIAN brand guide. It has:
   * a title bar with the GARIAN horizontal logo (dark variant, taken from the brand guide) and the **IMPULSE RACK** wordmark, set like the GARIAN wordmark in Michroma Tape Cream with a Valve Glow descriptor line and a small LITE tag;
   * a Studio Black body with flat panels;
   * G-Dial knobs: a near-black body with a Patina tick ring and a Tape Cream pointer. The red Valve Glow pointer appears only on **DRIVE**, the "character" control;
   * IBM Plex Mono labels and values;
-  * flat slide switches for SHELF/BELL, HI-Q/NORM and EQ OUT/IN;
+  * flat slide switches for SHELF/BELL, HI-Q/NORM, EQ OUT/IN, METER GR/OUT and COMP OUT/IN;
+  * a cream VU meter face, the only warm, light surface;
   * red lamps used only for active indicators;
   * a footer with the ACTIVE lamp and the version.
 
@@ -132,7 +133,7 @@ Manual steps:
 
 ### Lite: 1081-style console EQ
 
-The Lite version has a 4-band console EQ panel directly below the IR loader. The signal flow is **IR A/B → EQ → output**. The panel is custom-painted in the GARIAN style. It keeps the 1081-style layout and stepped selectors, and the selected step is highlighted in Tape Cream. The full ImpulseRack does **not** include the EQ.
+The Lite version has a 4-band console EQ panel directly below the IR loader. The signal flow is **IR A/B → EQ → compressor → output**. The panel is custom-painted in the GARIAN style. It keeps the 1081-style layout and stepped selectors, and the selected step is highlighted in Tape Cream. The full ImpulseRack does **not** include the EQ.
 
 | Section | Controls |
 |---|---|
@@ -148,6 +149,31 @@ The Lite version has a 4-band console EQ panel directly below the IR loader. The
 * Zero latency (matched biquads, no oversampling). Realtime-safe: no allocation or locks on the audio thread.
 * EQ settings are saved with the session. Sessions saved before the EQ existed load with the EQ flat (all defaults). Sessions from v0.6.0-test load normally: their old band IN/OUT and ANALOG settings are ignored.
 * The DSP is the vendored `ConsoleEq4` engine in `Source/consoleeq/`. A quick offline check is in `tests/eq_test.cpp`: `g++ -std=c++17 -O2 tests/eq_test.cpp -o eq_test && ./eq_test`.
+
+### Lite: LA-3A-style opto compressor
+
+Since v0.11.0, the Lite version has an optical compressor panel below the EQ, modelled on the LA-3A behaviour (it is not a circuit clone). It is laid out like the LA-3A front panel: **GAIN** on the left, the **VU meter** in the centre and **PEAK REDUCTION** on the right. There is a METER switch to the left of the VU and a COMP OUT/IN switch to its right; the red lamp means the compressor is in. It has no Mix, HF Emphasis or Comp/Limit controls. The full ImpulseRack does **not** include the compressor.
+
+| Control | Parameter ID | Range | Default |
+|---|---|---|---|
+| GAIN (output makeup) | `comp_gain` | −12 … +24 dB | 0 dB |
+| PEAK REDUCTION (amount) | `comp_peak` | 0 … 10 | 0 (no compression) |
+| COMP OUT/IN (bypass) | `comp_bypass` | IN / OUT | IN |
+| METER (VU mode) | `comp_meter` | Gain Reduction / Output | Gain Reduction |
+
+* **Optical behaviour:** a stereo-linked detector drives a T4-style cell model.
+  * Attack is about 1.5 ms.
+  * Release has two stages. A fast stage gives back about 50 % within roughly 60–85 ms. A slow, program-dependent "memory" tail then takes about 0.8–3 s; it is longer after long or heavy compression and shorter after brief peaks.
+  * The knee is soft (12 dB). The ratio rises with level from about 3:1 to 4:1.
+  * PEAK REDUCTION scales the sidechain drive, like the hardware knob.
+* **VU meter:** a needle meter with VU ballistics (about 300 ms).
+  * In GR mode the needle rests at 0 and falls with gain reduction, like the LA-3A.
+  * In OUTPUT mode, 0 VU = −18 dBFS RMS.
+  * Meter values reach the GUI through lock-free atomics.
+* **Click-free bypass:** COMP OUT is a 10 ms crossfade. Once settled, the audio passes through untouched (bit-transparent). GAIN and PEAK REDUCTION changes are smoothed (about 20 ms), so there is no zipper noise.
+* **Zero latency;** realtime-safe. All time constants are derived from the sample rate.
+* **Defaults and older sessions:** the defaults are neutral (PEAK REDUCTION 0, GAIN 0 dB, COMP IN). The compressor is then bit-transparent, so sessions saved before v0.11.0 sound exactly as before. Their missing compressor parameters load at these defaults. A new instance also leaves the sound unchanged until you turn PEAK REDUCTION up.
+* The DSP is `Source/optocomp/OptoCompressor.h`. A quick offline check is in `tests/comp_test.cpp`: `g++ -std=c++17 -O2 tests/comp_test.cpp -o comp_test && ./comp_test`.
 
 Install on macOS:
 

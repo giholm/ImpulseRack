@@ -5,6 +5,7 @@
 #include "IRSection.h"
 #if IMPULSERACK_LITE
  #include "EqSection.h"
+ #include "CompSection.h"
 #else
  #include "VSTHostSection.h"
 #endif
@@ -15,7 +16,7 @@
 
     Signal flow per block:
         Full: input -> IRSection (IR A + IR B, equal-power blend) -> VSTHostSection (slot 1 -> ... -> slot 5) -> output
-        Lite: input -> IRSection -> EqSection (1081-style 4-band EQ, zero latency) -> output
+        Lite: input -> IRSection -> EqSection (1081-style 4-band EQ) -> CompSection (LA-3A-style opto) -> output (zero added latency)
 
     Reported latency = IR convolution latency + sum of the active hosted plugins'
     latencies (the chain is serial, so latencies add). A low-rate timer re-checks
@@ -60,6 +61,7 @@ public:
     IRSection&      getIRSection() noexcept { return irSection; }
    #if IMPULSERACK_LITE
     juce::AudioProcessorValueTreeState& getAPVTS() noexcept { return apvts; }
+    CompSection& getCompSection() noexcept { return compSection; }
    #else
     VSTHostSection& getVSTHost() noexcept   { return vstHost; }
    #endif
@@ -70,8 +72,11 @@ private:
 
     IRSection irSection;
    #if IMPULSERACK_LITE
-    juce::AudioProcessorValueTreeState apvts { *this, nullptr, EqSection::stateType, EqSection::createParameterLayout() };
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLiteLayout();
+    // One APVTS for EQ + compressor parameters (the tree type stays "EQ" for session compatibility).
+    juce::AudioProcessorValueTreeState apvts { *this, nullptr, EqSection::stateType, createLiteLayout() };
     EqSection eqSection;
+    CompSection compSection;
    #else
     VSTHostSection vstHost;
    #endif

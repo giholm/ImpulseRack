@@ -176,6 +176,8 @@ target_sources(ImpulseRackLite
         Source/IRSlotComponent.cpp
         Source/EqSection.cpp
         Source/EqPanel.cpp
+        Source/CompSection.cpp
+        Source/CompPanel.cpp
         Source/GarianTheme.cpp)
 
 # GARIAN Digital Audio brand assets (Lite GUI): logo lockup + OFL fonts, embedded as BinaryData.
