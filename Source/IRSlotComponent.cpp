@@ -1,4 +1,7 @@
 #include "IRSlotComponent.h"
+#if IMPULSERACK_LITE
+ #include "GarianTheme.h"
+#endif
 
 IRSlotComponent::IRSlotComponent (int slotIndex, IRSection& section)
     : slot (slotIndex), irSection (section)
@@ -49,6 +52,20 @@ IRSlotComponent::IRSlotComponent (int slotIndex, IRSection& section)
     gainLabel.setColour (juce::Label::textColourId, RackColours::accent);
     gainLabel.setText ("GAIN", juce::dontSendNotification);
     addAndMakeVisible (gainLabel);
+
+   #if IMPULSERACK_LITE
+    // GARIAN style: Plex Mono labels, Patina captions, Tape Cream values, dark wells.
+    fileLabel.setFont (Garian::value (12.5f));
+    fileLabel.setColour (juce::Label::backgroundColourId, Garian::Colours::well);
+    fileLabel.setColour (juce::Label::outlineColourId, Garian::Colours::control);
+    fileLabel.setColour (juce::Label::textColourId, Garian::Colours::tapeCream);
+    fileLabel.setBorderSize ({ 1, 8, 1, 8 });
+    gainLabel.setFont (Garian::label (10.5f));
+    gainLabel.setColour (juce::Label::textColourId, Garian::Colours::patina);
+    gainLabel.getProperties().set ("garianTracking", 0.22);
+    gainSlider.setColour (juce::Slider::textBoxOutlineColourId, Garian::Colours::control);
+    gainSlider.setColour (juce::Slider::textBoxBackgroundColourId, Garian::Colours::well);
+   #endif
 
     irSection.addChangeListener (this);
     refreshFromSection();

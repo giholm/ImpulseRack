@@ -4,7 +4,12 @@
 #endif
 
 #if IMPULSERACK_LITE
-namespace lite { constexpr int width = 800, height = 10 + 64 + 8 + 262 + 8 + EqPanel::preferredHeight + 10; }
+namespace lite
+{
+    constexpr int titleH = 68, footerH = 26, margin = 10, irH = 262, gap = 8;
+    constexpr int width = 800, height = titleH + margin + irH + gap + EqPanel::preferredHeight + margin + footerH;
+    constexpr const char* version = "v0.10.0";
+}
 #endif
 
 ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
@@ -16,7 +21,11 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
       , eqPanel (p.getAPVTS())
      #endif
 {
+   #if IMPULSERACK_LITE
+    setLookAndFeel (&garianLookAndFeel);
+   #else
     setLookAndFeel (&rackLookAndFeel);
+   #endif
 
     irPanel.setText ("Impulse Response Loader");
     addAndMakeVisible (irPanel);
@@ -73,8 +82,16 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
     {
         l->setJustificationType (juce::Justification::centred);
         l->setColour (juce::Label::textColourId, RackColours::accent);
+       #if IMPULSERACK_LITE
+        l->setColour (juce::Label::textColourId, Garian::Colours::patina);
+        l->setFont (Garian::label (10.5f));
+        l->getProperties().set ("garianTracking", 0.22);
+       #endif
         addAndMakeVisible (*l);
     }
+   #if IMPULSERACK_LITE
+    blendSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 100, 16);
+   #endif
 
    #if ! IMPULSERACK_LITE
     alignButton.setClickingTogglesState (true);
@@ -91,6 +108,9 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
     {
         l->setJustificationType (juce::Justification::centred);
         l->setMinimumHorizontalScale (0.6f);
+       #if IMPULSERACK_LITE
+        l->setFont (Garian::value (11.0f));
+       #endif
         addAndMakeVisible (*l);
     }
 
@@ -176,7 +196,11 @@ void ImpulseRackEditor::refreshAlign()
         line2 = status.fromFirstOccurrenceOf (": ", false, false);
     }
 
+   #if IMPULSERACK_LITE
+    const auto colour = status.startsWith ("ALIGNED") ? Garian::Colours::tapeCream : Garian::Colours::patina;
+   #else
     const auto colour = status.startsWith ("ALIGNED") ? RackColours::ledOn : RackColours::text.withAlpha (0.7f);
+   #endif
     for (auto* l : { &alignStatus1, &alignStatus2 })
         l->setColour (juce::Label::textColourId, colour);
 
@@ -186,8 +210,78 @@ void ImpulseRackEditor::refreshAlign()
 }
 
 //==============================================================================
+#if IMPULSERACK_LITE
+void ImpulseRackEditor::paintLiteChrome (juce::Graphics& g)
+{
+    using namespace Garian::Colours;
+    g.fillAll (body);
+
+    // Title bar: GARIAN horizontal lockup at left, product wordmark centred
+    const auto bar = headerArea.toFloat();
+    g.setColour (titleBar);
+    g.fillRect (bar);
+    g.setColour (divider);
+    g.fillRect (bar.withTop (bar.getBottom() - 1.0f));
+
+    if (const auto& logo = Garian::logo(); logo.isValid())
+    {
+        // 40 px tall (~176 px wide, guide minimum 120 px), clear space around it in the bar
+        const float h = 40.0f, w = h * (float) logo.getWidth() / (float) logo.getHeight();
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.drawImage (logo, juce::Rectangle<float> (w, h).withPosition (24.0f, bar.getCentreY() - h * 0.5f),
+                     juce::RectanglePlacement::stretchToFit);
+    }
+
+    // "IMPULSE RACK" set like the GARIAN wordmark: Michroma, wide, tracked, slightly emboldened,
+    // Tape Cream; the descriptor line underneath is spaced out to the wordmark's width.
+    const juce::String name ("IMPULSE RACK");
+    const auto wm = Garian::wordmark (23.0f).withExtraKerningFactor (0.05f);
+    const float wmW = Garian::trackedWidth (name, Garian::wordmark (23.0f), 0.05f);
+    const float wmX = bar.getCentreX() - wmW * 0.5f, baseline = bar.getY() + 36.0f;
+    {
+        juce::GlyphArrangement ga;
+        ga.addLineOfText (wm, name, wmX, baseline);
+        juce::Path p;
+        ga.createPath (p);
+        g.setColour (tapeCream);
+        g.fillPath (p);
+        g.strokePath (p, juce::PathStrokeType (0.5f));
+    }
+
+    const juce::String subText (juce::CharPointer_UTF8 ("DUAL IR LOADER \xc2\xb7 CONSOLE EQ"));
+    const auto subFont = Garian::label (9.5f);
+    const float natural = Garian::trackedWidth (subText, subFont, 0.0f);
+    const float tracking = (wmW - natural) / (subFont.getHeight() * (float) juce::jmax (1, subText.length() - 1));
+    g.setColour (valveGlow);
+    Garian::drawTracked (g, subText, { wmX, baseline + 6.0f, wmW + 40.0f, 12.0f }, subFont, tracking,
+                         juce::Justification::centredLeft);
+
+    // Subtle "LITE" tag after the wordmark
+    g.setColour (patina);
+    Garian::drawTracked (g, "LITE", { wmX + wmW + 12.0f, baseline - 17.0f, 60.0f, 14.0f }, Garian::label (10.5f), 0.24f,
+                         juce::Justification::centredLeft);
+
+    // Footer: ACTIVE lamp, centred product line, version at right
+    const auto foot = footerArea.toFloat();
+    g.setColour (titleBar);
+    g.fillRect (foot);
+    g.setColour (divider);
+    g.fillRect (foot.withHeight (1.0f));
+    const auto lamp = juce::Rectangle<float> (10.0f, 10.0f).withCentre ({ foot.getX() + 24.0f, foot.getCentreY() });
+    Garian::drawLamp (g, lamp, true);
+    g.setColour (patina);
+    Garian::drawTracked (g, "ACTIVE", foot.withTrimmedLeft (36.0f), Garian::label (10.0f), 0.22f, juce::Justification::centredLeft);
+    Garian::drawTracked (g, "GARIAN IMPULSE RACK LITE", foot, Garian::label (10.0f), 0.22f, juce::Justification::centred);
+    Garian::drawTracked (g, lite::version, foot.withTrimmedRight (20.0f), Garian::value (10.5f), 0.08f,
+                         juce::Justification::centredRight);
+}
+#endif
+
 void ImpulseRackEditor::paint (juce::Graphics& g)
 {
+   #if IMPULSERACK_LITE
+    paintLiteChrome (g);
+   #else
     const auto bounds = getLocalBounds();
 
     // Dark vertical gradient
@@ -255,14 +349,22 @@ void ImpulseRackEditor::paint (juce::Graphics& g)
                 juce::Justification::centredRight, false);
 
     juce::ignoreUnused (bounds);
+   #endif
 }
 
 void ImpulseRackEditor::resized()
 {
+   #if IMPULSERACK_LITE
+    auto area = getLocalBounds();
+    headerArea = area.removeFromTop (lite::titleH);
+    footerArea = area.removeFromBottom (lite::footerH);
+    area.reduce (lite::margin, lite::margin);
+   #else
     auto area = getLocalBounds().reduced (10);
 
     headerArea = area.removeFromTop (64);
     area.removeFromTop (8);
+   #endif
 
     // IR panel with two slots side-by-side
     auto irArea = area.removeFromTop (262);

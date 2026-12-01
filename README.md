@@ -113,16 +113,26 @@ Manual steps:
 
 ## ImpulseRack Lite
 
-**ImpulseRack Lite** is the IR loader on its own, without the plugin host. It has the same IR A / IR B slots (LOAD, BYPASS, GAIN, Ø PHASE), the shared equal-power **BLEND** knob, and the same rack look, in a smaller window. It never scans or loads other plugins, so use it if you only need IR loading or if the full version's plugin scan causes trouble in your DAW.
+**ImpulseRack Lite** is the IR loader on its own, without the plugin host. It has the same IR A / IR B slots (LOAD, BYPASS, GAIN, Ø PHASE), and the shared equal-power **BLEND** knob in a smaller window, with its own GARIAN Digital Audio look (see below). It never scans or loads other plugins, so use it if you only need IR loading or if the full version's plugin scan causes trouble in your DAW.
 
 * Its own plugin ID (`aufx IRLt Myst`) and bundle names (`ImpulseRack Lite.vst3` / `ImpulseRack Lite.component`), so it installs **alongside** the full ImpulseRack without conflicts. Neither installer removes the other version.
 * **Auto-align, always on:** Lite has no ALIGN button. Whenever both IRs are loaded (with LOAD IR, drag-and-drop, or a reopened session), they are time- and polarity-aligned automatically, using the same algorithm as the full version's ALIGN. The result appears under the BLEND knob, e.g. `ALIGNED: A +0.77 ms / POLARITY FLIPPED`. Alignment is always calculated from the original IR files, so a reopened session ends up exactly as aligned as when you loaded the IRs, never shifted twice. Older Lite sessions saved with ALIGN off now open aligned. Ø PHASE still works on top of it.
 * IR paths, gains, bypass, phase, blend and all EQ settings are saved with your DAW session. Reported latency is the IR section's latency (the EQ adds none).
+* **GARIAN Digital Audio GUI** (since v0.10.0): the Lite window (800 × 634) follows the GARIAN brand guide. It has:
+  * a title bar with the GARIAN horizontal logo (dark variant, taken from the brand guide) and the **IMPULSE RACK** wordmark, set like the GARIAN wordmark in Michroma Tape Cream with a Valve Glow descriptor line and a small LITE tag;
+  * a Studio Black body with flat panels;
+  * G-Dial knobs: a near-black body with a Patina tick ring and a Tape Cream pointer. The red Valve Glow pointer appears only on **DRIVE**, the "character" control;
+  * IBM Plex Mono labels and values;
+  * flat slide switches for SHELF/BELL, HI-Q/NORM and EQ OUT/IN;
+  * red lamps used only for active indicators;
+  * a footer with the ACTIVE lamp and the version.
+
+  The logo and the OFL fonts (Michroma, IBM Plex Mono, DM Serif Display) are embedded via JUCE BinaryData. The source files and licence texts are in `assets/`. The full ImpulseRack keeps its rack look.
 * Built from the same sources with `IMPULSERACK_LITE=1` (CMake target `ImpulseRackLite`). CI uploads it as the `ImpulseRackLite-macOS` artifact.
 
 ### Lite: 1081-style console EQ
 
-The Lite version has a 4-band console EQ panel directly below the IR loader. The signal flow is **IR A/B → EQ → output**. The panel is a custom-painted, Neve 1081-style blue-grey faceplate with Marconi-style knobs and chrome toggles. The full ImpulseRack does **not** include the EQ.
+The Lite version has a 4-band console EQ panel directly below the IR loader. The signal flow is **IR A/B → EQ → output**. The panel is custom-painted in the GARIAN style. It keeps the 1081-style layout and stepped selectors, and the selected step is highlighted in Tape Cream. The full ImpulseRack does **not** include the EQ.
 
 | Section | Controls |
 |---|---|

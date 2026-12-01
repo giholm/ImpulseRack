@@ -1,4 +1,7 @@
 #include "RackLookAndFeel.h"
+#if IMPULSERACK_LITE
+ #include "GarianTheme.h"
+#endif
 
 //==============================================================================
 RackLookAndFeel::RackLookAndFeel()
@@ -324,6 +327,11 @@ void RackLookAndFeel::drawRackScrews (juce::Graphics& g, juce::Rectangle<int> bo
 //==============================================================================
 void RackLed::paint (juce::Graphics& g)
 {
+   #if IMPULSERACK_LITE
+    const auto size = (float) juce::jmin (getWidth(), getHeight());
+    Garian::drawLamp (g, juce::Rectangle<float> (size, size).withCentre (getLocalBounds().toFloat().getCentre())
+                                                            .reduced (1.0f), on);
+   #else
     using namespace RackColours;
 
     const auto size = (float) juce::jmin (getWidth(), getHeight());
@@ -359,4 +367,5 @@ void RackLed::paint (juce::Graphics& g)
     g.setColour (juce::Colours::white.withAlpha (on ? 0.55f : 0.15f));
     g.fillEllipse (lens.getX() + lens.getWidth() * 0.25f, lens.getY() + lens.getHeight() * 0.15f,
                    lens.getWidth() * 0.3f, lens.getHeight() * 0.25f);
+   #endif
 }

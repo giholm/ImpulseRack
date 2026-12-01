@@ -6,6 +6,7 @@
 #include "IRSlotComponent.h"
 #if IMPULSERACK_LITE
  #include "EqPanel.h"
+ #include "GarianTheme.h"
 #else
  #include "PluginSlotComponent.h"
 #endif
@@ -17,7 +18,7 @@
       - IR panel: IR A | shared BLEND knob (A..B) + ALIGN toggle/status | IR B,
       - plugin-chain panel with five slots inside a Viewport.
 */
-// Lite build (IMPULSERACK_LITE=1): header + IR panel + 1081-style EQ panel below it (no plugin host).
+// Lite build (IMPULSERACK_LITE=1): GARIAN title bar + IR panel + console EQ panel + footer (no plugin host).
 class ImpulseRackEditor : public juce::AudioProcessorEditor,
                          private juce::ChangeListener
                         #if ! IMPULSERACK_LITE
@@ -43,6 +44,11 @@ private:
 
     // Declared first so it outlives every child component.
     RackLookAndFeel rackLookAndFeel;
+   #if IMPULSERACK_LITE
+    GarianLookAndFeel garianLookAndFeel;   // GARIAN Digital Audio house style
+    void paintLiteChrome (juce::Graphics&);
+    juce::Rectangle<int> footerArea;
+   #endif
 
     juce::GroupComponent irPanel, vstPanel;
     IRSlotComponent irSlotA, irSlotB;

@@ -175,7 +175,19 @@ target_sources(ImpulseRackLite
         Source/RackLookAndFeel.cpp
         Source/IRSlotComponent.cpp
         Source/EqSection.cpp
-        Source/EqPanel.cpp)
+        Source/EqPanel.cpp
+        Source/GarianTheme.cpp)
+
+# GARIAN Digital Audio brand assets (Lite GUI): logo lockup + OFL fonts, embedded as BinaryData.
+juce_add_binary_data(ImpulseRackLiteAssets
+    HEADER_NAME GarianAssets.h
+    NAMESPACE   GarianAssets
+    SOURCES
+        assets/garian/garian_horizontal_dark.png
+        assets/fonts/Michroma-Regular.ttf
+        assets/fonts/IBMPlexMono-Regular.ttf
+        assets/fonts/IBMPlexMono-Medium.ttf
+        assets/fonts/DMSerifDisplay-Regular.ttf)
 
 target_compile_definitions(ImpulseRackLite
     PUBLIC
@@ -186,6 +198,7 @@ target_compile_definitions(ImpulseRackLite
 
 target_link_libraries(ImpulseRackLite
     PRIVATE
+        ImpulseRackLiteAssets
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_dsp
