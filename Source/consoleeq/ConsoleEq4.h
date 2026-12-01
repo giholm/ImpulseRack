@@ -78,6 +78,12 @@ struct ConsoleEq4Voicing {
     // Saturation: asymmetry (even harmonics) and headroom scaling at 0 dB drive.
     double satBias = 0.06;
     double satHeadroom = 0.125;  // a 0 dBFS peak drives the curve to +/-0.125 at 0 dB drive
+    // ADAA treble compensation. First-order ADAA behaves like (1 + z^-1)/2 for small signals
+    // (-1.25 dB @ 8 kHz, -3 dB @ 12 kHz at 48 kHz). With compensation on, that linear 2-tap
+    // average is subtracted from the ADAA output and replaced by the untouched input, so the
+    // clean signal passes flat (no latency) and only the generated harmonics keep the ADAA
+    // filtering and anti-aliasing (no treble boost, so no extra aliasing).
+    bool satHfCompensation = true;
 };
 
 //==============================================================================================
@@ -465,7 +471,7 @@ private:
         BiquadCoeffs coeffs[2], prevCoeffs[2];
     };
 
-    struct SatState { double xPrev = 0.0, dcX = 0.0, dcY = 0.0; };
+    struct SatState { double xPrev = 0.0, dryPrev = 0.0, dcX = 0.0, dcY = 0.0; };
 
     static int idx(Band b) { return static_cast<int>(b); }
 
@@ -682,7 +688,8 @@ private:
     }
 
     /** Subtle transformer/class-AB style saturation: asymmetric algebraic sigmoid with
-     *  1st-order antiderivative anti-aliasing (ADAA), small-signal gain normalised to unity,
+     *  1st-order antiderivative anti-aliasing (ADAA) with treble compensation, small-signal gain
+     *  normalised to unity,
      *  DC blocked, crossfaded on/off. */
     void runSaturation(double* work, int n, SatState& s, double mix0, double mix1, double drv0, double drv1, double invN) const {
         const double bias = voicing_.satBias;
@@ -692,6 +699,7 @@ private:
         const auto G = [bias, fb](double x) { const double u = x + bias; return std::sqrt(1.0 + u * u) - fb * x; };
         const double pre0 = detail::dbToGain(drv0) * voicing_.satHeadroom;
         const double pre1 = detail::dbToGain(drv1) * voicing_.satHeadroom;
+        const bool comp = voicing_.satHfCompensation;
         for (int i = 0; i < n; ++i) {
             const double t = (i + 1) * invN;
             const double pre = pre0 + (pre1 - pre0) * t;
@@ -700,7 +708,9 @@ private:
             const double dx = x - s.xPrev;
             const double y = std::fabs(dx) > 1e-5 ? (G(x) - G(s.xPrev)) / dx : g(0.5 * (x + s.xPrev));
             s.xPrev = x;
-            const double sat = y / (pre * slope0);
+            double sat = y / (pre * slope0);
+            if (comp) sat += dryS - 0.5 * (dryS + s.dryPrev); // ADAA treble compensation
+            s.dryPrev = dryS;
             const double hp = sat - s.dcX + dcCoeff_ * s.dcY; // DC blocker
             s.dcX = sat;
             s.dcY = std::fabs(hp) < 1e-25 ? 0.0 : hp;

@@ -132,7 +132,7 @@ The Lite version has a 4-band console EQ panel directly below the IR loader. The
 | HF | Stepped freq 3.3/4.7/6.8/10/15 kHz, gain ±18 dB, SHELF/BELL |
 | Output | TRIM ±24 dB, DRIVE 0–24 dB for the always-on analog saturation stage, master EQ IN/OUT (red lamp = EQ in) |
 
-* All four bands are always active, and the analog stage is always on (set its amount with DRIVE). The analog stage's anti-aliasing slightly softens the top end: about −0.2 dB at 3 kHz, −1.25 dB at 8 kHz and −3 dB at 12 kHz at 48 kHz sample rate, and less at higher sample rates. Use the master EQ IN/OUT to compare.
+* All four bands are always active, and the analog stage is always on (set its amount with DRIVE). The analog stage is treble-compensated, so with all bands at 0 dB the response stays flat (within 0.02 dB up to 16 kHz at 48 kHz). Only the added harmonics are anti-alias filtered. Use the master EQ IN/OUT to compare.
 * Every control is an automatable host parameter (IDs `eq_*`). Changes are smoothed inside the DSP, so there is no zipper noise. Double-click a knob to reset it.
 * Zero latency (matched biquads, no oversampling). Realtime-safe: no allocation or locks on the audio thread.
 * EQ settings are saved with the session. Sessions saved before the EQ existed load with the EQ flat (all defaults). Sessions from v0.6.0-test load normally: their old band IN/OUT and ANALOG settings are ignored.

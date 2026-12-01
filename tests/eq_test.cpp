@@ -80,18 +80,17 @@ int main()
     eq.prepare (fs, block, 2);
 
     // Flat EQ + analog stage: small-signal gain is normalised to unity, low distortion.
-    // The stage's 1st-order ADAA acts like a 2-tap average at small signals, so its response
-    // is |cos(pi f / fs)|: ~0 dB in the low/mid range, -1.25 dB @ 8 kHz, -3 dB @ 12 kHz (48 kHz).
-    const auto adaaDb = [] (double hz) { return 20.0 * std::log10 (std::cos (M_PI * hz / fs)); };
+    // The stage's 1st-order ADAA acts like (1 + z^-1)/2 at small signals (-3 dB @ 12 kHz at
+    // 48 kHz); the treble compensation swaps that linear part for the dry input -> flat.
     double flat470 = 0.0, flat8k = 0.0;
-    for (double hz : { 100.0, 470.0, 3000.0, 8000.0, 12000.0 })
+    for (double hz : { 100.0, 470.0, 3000.0, 8000.0, 12000.0, 16000.0 })
     {
         const auto m = measure (eq, hz);
         if (hz == 470.0)  flat470 = m.gainDb;
         if (hz == 8000.0) flat8k  = m.gainDb;
         char name[80];
         std::snprintf (name, sizeof name, "flat + analog @ %.0f Hz, gain", hz);
-        check (name, m.gainDb, adaaDb (hz), 0.2);
+        check (name, m.gainDb, 0.0, 0.1);
         std::snprintf (name, sizeof name, "flat + analog @ %.0f Hz, THD+N", hz);
         checkBelow (name, m.thdPercent, 1.0, "%");
     }
@@ -103,6 +102,21 @@ int main()
     std::printf ("%-46s %8.3f %% (expect > 0.50)  %s\n", "analog @ 24 dB drive, 0.9 peak, THD+N", hot.thdPercent,
                  hot.thdPercent > 0.5 ? "OK" : "FAIL");
     if (hot.thdPercent <= 0.5) ++failures;
+
+    // Compensation must not raise the residual (harmonics + aliases) of a hot treble tone.
+    double hotResid[2] = {};
+    for (bool compOn : { false, true })
+    {
+        consoleeq::ConsoleEq4 e2;
+        consoleeq::ConsoleEq4Voicing v; v.satHfCompensation = compOn;
+        e2.setVoicing (v);
+        e2.setSaturationEnabled (true);
+        e2.setSaturationDriveDb (24.0f);
+        e2.prepare (fs, block, 2);
+        hotResid[compOn ? 1 : 0] = measure (e2, 5000.0, 0.9).thdPercent;
+    }
+    std::printf ("hot 5 kHz @ 24 dB drive, THD+N without comp       %8.3f %%\n", hotResid[0]);
+    checkBelow ("hot 5 kHz @ 24 dB drive, THD+N with comp", hotResid[1], hotResid[0] * 1.05, "%");
     eq.setSaturationDriveDb (6.0f);
 
     // LMF +12 dB at 470 Hz (table index 4), measured relative to the flat response.
