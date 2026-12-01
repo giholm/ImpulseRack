@@ -40,6 +40,8 @@
         see IRAlign.h), delays the earlier IR with leading zeros and, if the peak
         correlation is negative, auto-inverts IR B. Manual PHASE is applied on top
         (effective B polarity = manual XOR auto).
+        Lite build: ALIGN is always on (no switch); every load - file chooser, drag-drop,
+        session restore - is auto-aligned, and the old "align" state flag is ignored.
       - All IR (re)loading runs on one background job thread, so jobs are serialised
         and the newest request always wins.
 

@@ -76,6 +76,7 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
         addAndMakeVisible (*l);
     }
 
+   #if ! IMPULSERACK_LITE
     alignButton.setClickingTogglesState (true);
     alignButton.onClick = [this]
     {
@@ -84,6 +85,7 @@ ImpulseRackEditor::ImpulseRackEditor (ImpulseRackProcessor& p)
     };
     addAndMakeVisible (alignButton);
     addAndMakeVisible (alignLed);
+   #endif
 
     for (auto* l : { &alignStatus1, &alignStatus2 })
     {
@@ -154,9 +156,11 @@ void ImpulseRackEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 void ImpulseRackEditor::refreshAlign()
 {
     auto& ir = rackProcessor.getIRSection();
+   #if ! IMPULSERACK_LITE
     const bool on = ir.isAlignEnabled();
     alignButton.setToggleState (on, juce::dontSendNotification);
     alignLed.setOn (on);
+   #endif
 
     // Split e.g. "ALIGNED: B +0.42 ms, POLARITY FLIPPED" over two short lines.
     const auto status = ir.getAlignStatus();
@@ -275,14 +279,21 @@ void ImpulseRackEditor::resized()
     auto blendArea = irInner.reduced (0, 6);
     blendLabel.setBounds (blendArea.removeFromTop (18));
 
-    // Bottom of the column: ALIGN [LED] toggle, then the two status lines
+    // Bottom of the column: ALIGN [LED] toggle (full build only), then the two status lines
     alignStatus2.setBounds (blendArea.removeFromBottom (14));
     alignStatus1.setBounds (blendArea.removeFromBottom (14));
     blendArea.removeFromBottom (2);
+   #if IMPULSERACK_LITE
+    // No ALIGN switch: split its 28 px evenly above and below the BLEND knob so the knob
+    // keeps its size and the column stays balanced.
+    blendArea.removeFromTop (14);
+    blendArea.removeFromBottom (14);
+   #else
     auto alignRow = blendArea.removeFromBottom (22).withSizeKeepingCentre (14 + 6 + 72, 22);
     alignLed.setBounds (alignRow.removeFromLeft (14).withSizeKeepingCentre (14, 14));
     alignRow.removeFromLeft (6);
     alignButton.setBounds (alignRow);
+   #endif
     blendArea.removeFromBottom (6);
 
     auto ends = blendArea.removeFromBottom (16);

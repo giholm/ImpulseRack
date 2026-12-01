@@ -113,10 +113,11 @@ Manual steps:
 
 ## ImpulseRack Lite
 
-**ImpulseRack Lite** is the IR loader on its own, without the plugin host. It has the same IR A / IR B slots (LOAD, BYPASS, GAIN, Ø PHASE), the shared equal-power **BLEND** knob, **ALIGN** with its status text, and the same rack look, in a smaller window. It never scans or loads other plugins, so use it if you only need IR loading or if the full version's plugin scan causes trouble in your DAW.
+**ImpulseRack Lite** is the IR loader on its own, without the plugin host. It has the same IR A / IR B slots (LOAD, BYPASS, GAIN, Ø PHASE), the shared equal-power **BLEND** knob, and the same rack look, in a smaller window. It never scans or loads other plugins, so use it if you only need IR loading or if the full version's plugin scan causes trouble in your DAW.
 
 * Its own plugin ID (`aufx IRLt Myst`) and bundle names (`ImpulseRack Lite.vst3` / `ImpulseRack Lite.component`), so it installs **alongside** the full ImpulseRack without conflicts. Neither installer removes the other version.
-* IR paths, gains, bypass, phase, blend, align and all EQ settings are saved with your DAW session. Reported latency is the IR section's latency (the EQ adds none).
+* **Auto-align, always on:** Lite has no ALIGN button. Whenever both IRs are loaded (with LOAD IR, drag-and-drop, or a reopened session), they are time- and polarity-aligned automatically, using the same algorithm as the full version's ALIGN. The result appears under the BLEND knob, e.g. `ALIGNED: A +0.77 ms / POLARITY FLIPPED`. Alignment is always calculated from the original IR files, so a reopened session ends up exactly as aligned as when you loaded the IRs, never shifted twice. Older Lite sessions saved with ALIGN off now open aligned. Ø PHASE still works on top of it.
+* IR paths, gains, bypass, phase, blend and all EQ settings are saved with your DAW session. Reported latency is the IR section's latency (the EQ adds none).
 * Built from the same sources with `IMPULSERACK_LITE=1` (CMake target `ImpulseRackLite`). CI uploads it as the `ImpulseRackLite-macOS` artifact.
 
 ### Lite: 1081-style console EQ

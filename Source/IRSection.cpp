@@ -526,6 +526,9 @@ bool IRSection::isEffectivelyFlipped (int slot) const
 
 void IRSection::setAlignEnabled (bool shouldAlign)
 {
+   #if IMPULSERACK_LITE
+    shouldAlign = true;   // Lite: no ALIGN switch - every IR load is auto-aligned
+   #endif
     if (alignEnabled.exchange (shouldAlign) == shouldAlign)
         return;
 
@@ -573,7 +576,9 @@ juce::ValueTree IRSection::getState() const
 {
     juce::ValueTree state (stateType);
     state.setProperty (propBlend, (double) getBlend(), nullptr);
-    state.setProperty (propAlign, isAlignEnabled(), nullptr);
+   #if ! IMPULSERACK_LITE
+    state.setProperty (propAlign, isAlignEnabled(), nullptr);   // Lite: retired (always aligned)
+   #endif
 
     for (int s = 0; s < numSlots; ++s)
     {
@@ -604,7 +609,14 @@ void IRSection::setState (const juce::ValueTree& state)
 
     // Restore everything first, then (re)load the IRs with one background job.
     suppressRebuild = true;
+   #if IMPULSERACK_LITE
+    // Retired "align" flag from older Lite sessions is ignored: alignment is always on, and is
+    // recomputed from the raw IR files (never from already-aligned audio), so a restored
+    // session lands on exactly the same alignment as a fresh load - no double shift.
+    setAlignEnabled (true);
+   #else
     setAlignEnabled ((bool) state.getProperty (propAlign, true));
+   #endif
     int changedMask = 0;
 
     for (int i = 0; i < state.getNumChildren(); ++i)

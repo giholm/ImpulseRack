@@ -52,8 +52,10 @@ private:
     juce::Label blendLabel, blendALabel, blendBLabel;
 
     // ALIGN toggle (auto time/polarity alignment of IR B to IR A) + two-line status
+   #if ! IMPULSERACK_LITE   // Lite: no ALIGN switch, IRs are always auto-aligned (status lines only)
     juce::TextButton alignButton { "ALIGN" };
     RackLed alignLed;
+   #endif
     juce::Label alignStatus1, alignStatus2;
     void refreshAlign();
 
